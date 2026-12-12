@@ -1,0 +1,152 @@
+# mwoya.js v1.0.0 — LLM / Developer Quick Reference
+
+Zero-dependency, zero-build Vanilla JS UI core (10 public functions, zero internal DOM attributes, ~9.0 KB gzipped unminified).
+File: `mwoya.js` — Global `window.mw` in browsers, `module.exports` in CommonJS.
+
+## 1. Public API (10 functions + `mw.version`)
+
+- `mw.h(spec)` — Create an HTML element. Automatically uses the SVG namespace (with canonical camelCase) for unambiguous SVG tags: `svg`, `path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `ellipse`, `g`, `defs`, `symbol`, `use`, `text`, `image`, `clipPath`, `mask`, `pattern`, `marker`, `linearGradient`, `radialGradient`, `stop`, `textPath`, `tspan`, `foreignObject`, `desc`, `metadata`, `filter`, and common filters (`feGaussianBlur`, `feDropShadow`, `feOffset`, `feBlend`, `feColorMatrix`, `feComposite`, `feFlood`, `feMerge`, `feMergeNode`, `feMorphology`, `feTurbulence`, `feDisplacementMap`).
+- `mw.svg(spec)` — Create an SVG-namespace element explicitly. Use for tags that collide with HTML (`a`, `title`, `style`) or any SVG tags not listed above (`feComponentTransfer`, `feFuncR/G/B/A`, `feImage`, `animate`, `animateTransform`, `set`, etc.).
+- `mw.render(opt)` — Update an existing `target` element (`{ target, ...props }`) OR render a list (`{ target, items, key?, create, empty? }`).
+- `mw.clear({ target })` — Run cleanups on all managed descendants and empty `target` (keeps `target`).
+- `mw.destroy({ target })` — Run cleanups on `target` and all managed descendants, then remove `target` from the DOM.
+- `mw.data.get({ target, coerce? })` — Collect `[data-mw-bind], input[name], select[name], textarea[name]` values inside `target`, stopping at nested `[data-mw-scope]` boundaries. Set `coerce: true` to convert `type="number"`/`range` to `Number` (empty string -> `null`).
+- `mw.data.set({ target, values })` — Populate matching controls inside `target` (respecting `data-mw-scope`).
+- `mw.data.clear({ target, includeHidden? })` — Reset controls inside `target`. Single `<select>` resets to its first `<option>` value (or `''` if it has no options). Preserves `<input type="hidden">` by default; pass `includeHidden: true` to clear hidden inputs too.
+- `mw.use({ plugin, options? })` — Extend `mw` via `plugin({ mw, options })`; returns `mw`.
+- `mw.createInstance()` — Create an isolated `mw` instance with its own `WeakMap` metadata registry.
+
+## 2. Element / Render Spec Props (`mw.h`, `mw.svg`, `mw.render`)
+
+- `tag` (string, required in `h`/`svg`): Tag name.
+- `class`: `string | Array | Record<string, boolean>` (replaces `class`; `null`/`false` removes on update).
+- `classToggle`: `Record<string, boolean>` (toggles space-separated classes without wiping existing ones).
+- `style`: `Record<string, string|number|null|false> | string | null | false` (supports `--css-vars` via `setProperty`). **No automatic `px` suffix**: always pass units for lengths (e.g., `width: '100px'`, `padding: '12px'`), and use numbers only for unitless CSS properties (`opacity`, `zIndex`, `flex`, etc.).
+- `text`: Sets `textContent` (safe, no HTML parsing). When combined with `children`, `text` is prepended as a text node.
+- `children`: `Node | string | number | boolean | null | undefined | Array` (nested arrays flattened; booleans/null skipped).
+- `value`: Sets `.value` (safe for `input[type="file"]` clearing).
+- `event`: `{ [type]: fn | { handler, options } } | null | false`.
+- `delegate`: `{ ['event selector']: (e, matchedEl) => void | { handler, options } } | null | false`.
+- `ref`: `(el) => void | (() => void) | null`. If `ref` returns a function, it runs automatically when the element is removed via `destroy`/`clear`/`render`, or when `ref` is replaced/cleared (`ref: null`).
+- Boolean & enumerated attributes:
+  - Standard boolean attrs (`disabled`, `readonly`, `required`, `open`, `autofocus`, etc.): coerced by truthiness (`0`/`''`/`false` omits or removes).
+  - `hidden`: `hidden: 'until-found'` preserves the string value; `false`/`0`/`''` removes; `true` sets `""`.
+  - Enumerated boolean attrs (`draggable`, `spellcheck`, `contenteditable`, `aria-*`): booleans serialize to `"true"` / `"false"`; `translate` serializes to `"yes"` / `"no"`.
+  - `data-*` attributes: unlike `aria-*`, boolean values follow standard boolean-attribute behavior (`true` -> `""`, `false` -> omitted/removed). Pass `"true"`/`"false"` strings if you need literal string values.
+
+## 3. Recommended Patterns (Write Clean Code on First Try)
+
+### A. Define small UI primitives first to avoid deep `h()` nesting
+```js
+const { h, render, destroy, data } = mw;
+const Button = (text, { cls = '', onClick, type = 'button', ...rest } = {}) =>
+  h({ tag: 'button', type, class: cls, text, ...(onClick ? { event: { click: onClick } } : {}), ...rest });
+const Field = (label, control) =>
+  h({ tag: 'div', class: 'field', children: [h({ tag: 'label', text: label }), control] });
+```
+
+### B. Keyed list items & components: group DOM nodes in a local `refs` object + single `apply()`
+```js
+function Row(initialItem) {
+  const refs = {};
+  const el = h({
+    tag: 'li',
+    children: [
+      h({ tag: 'span', ref: (n) => (refs.title = n) }),
+      h({ tag: 'span', ref: (n) => (refs.status = n) })
+    ]
+  });
+  function apply(item) {
+    refs.title.textContent = item.title;
+    refs.status.textContent = item.status;
+  }
+  apply(initialItem);
+  return { el, update: apply }; // Fast direct DOM updates, zero querySelector overhead
+}
+
+render({
+  target: listEl,
+  items: rows,
+  key: 'id',
+  create: Row,
+  empty: () => h({ tag: 'li', text: 'No items' })
+});
+```
+
+### C. Resource cleanup with `ref`
+```js
+const modal = h({
+  tag: 'div',
+  ref: () => {
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }
+});
+```
+
+### D. Self-contained component structure (`state` / `refs` / `cleanups` / `apply`)
+Keep local state, DOM references, and teardown callbacks grouped inside each component closure instead of global bags. Assign `refs.root = el` from the `ref(el)` parameter (not the outer `const root = h(...)` variable, which is still unassigned while `ref` runs):
+```js
+function Panel(store) {
+  const state = { open: false };
+  const refs = {};
+  const cleanups = [];
+  function apply() {
+    refs.root.className = state.open ? 'panel open' : 'panel';
+    refs.label.textContent = state.open ? 'Open' : 'Closed';
+  }
+  return h({
+    tag: 'section',
+    class: 'panel',
+    ref: (el) => {
+      refs.root = el;
+      cleanups.push(store.subscribe(() => apply()));
+      apply();
+      return () => cleanups.forEach((fn) => fn());
+    },
+    children: [h({ tag: 'span', ref: (n) => (refs.label = n) })]
+  });
+}
+```
+
+## 4. Critical Rules & Pitfalls (Must Follow)
+
+1. **Omitted keys are preserved on `render()`**: `render()` patches only the keys you pass. Passing `event: { click }` keeps any earlier `focus` listener; `event: {}` does nothing. To remove a property, listener, style key, or `ref` cleanup, explicitly pass `null` or `false` (e.g., `event: { focus: null }`, `event: null`, `style: { color: null }`, `ref: null`).
+2. **Preserving `<input>` focus & caret on re-render**: Non-keyed `items` replaces every node on every render and wipes input focus/caret. Always use `key` + `{ el, update }` for lists containing `<input>` (and for single containers, keep and re-pass the existing `<input>` DOM node in `children` instead of calling `mw.h({ tag: 'input' })` again).
+3. **Keyed `render()` owns the entire `target` container**: Any sibling nodes not returned by `items` are removed. Never place static headers or footers inside the same container passed to keyed `render()`.
+4. **`data-mw-bind` on non-form elements**: `mw.data.set()` and `mw.data.clear()` write to `textContent`, which wipes child elements. Attach `data-mw-bind` only to leaf elements (like `<span>`) or standard form controls.
+5. **Isolate nested forms with `data-mw-scope`**: Put `'data-mw-scope': 'modal'` on drawers/modals so outer `mw.data.get/set/clear` calls ignore inner fields with duplicate `name` attributes.
+6. **Always use `coerce: true` for numeric form fields**: Without `coerce: true`, `<input type="number">` values come back as strings.
+7. **Updating `<a target>`**: Because `target` is the destination DOM node in `mw.render({ target, ... })`, set `<a target="_blank">` at creation with `mw.h()` or via `linkEl.setAttribute('target', '_blank')`.
+8. **Non-bubbling events in `delegate`**: For `focus`, `blur`, or `scroll`, pass `{ handler: fn, options: { capture: true } }`.
+9. **Never use raw `el.remove()` on managed nodes**: Always use `mw.destroy({ target: el })` so `ref` cleanups and listeners are torn down.
+10. **Built-in XSS guardrails**: No `innerHTML` API exists. `script`/`base`/`meta`/`object`/`embed`, **all attributes matching `/^on[a-z]/i`** (`on` + ASCII letter, blocked conservatively even for non-standard names), `srcdoc`, and `javascript:`/`vbscript:` and all non-image `data:` URLs (only `data:image/png|jpeg|gif|webp|avif` are allowed) (including `poster`, `srcset`, and SVG `animate`/`set` `to`/`from`/`values`) are blocked automatically. Do not pass untrusted external JSON directly as element specs (`iframe`, `style`, and `link` remain allowed for trusted app code).
+11. **`ref` runs before DOM connection**: Inside `mw.h()`, `ref(el)` runs while `el.isConnected === false`. Defer `el.focus()`, layout measurement (`getBoundingClientRect`), or third-party chart mounting with `requestAnimationFrame(() => ...)` or `queueMicrotask(() => ...)`.
+12. **Keyed `create` must return `{ el, update }` to reuse nodes**: Returning a bare DOM `Node` from `create` in keyed `render()` replaces the node on every update instead of reusing it.
+13. **`mw.data.get()` includes `disabled` controls**: Unlike native `FormData`, disabled inputs/selects inside `target` are still collected.
+14. **Do not mix nodes across `mw.createInstance()` instances**: Each instance owns an isolated `WeakMap`; `clear()`/`destroy()` on one instance will not run cleanups registered by another instance.
+15. **Prefer `classToggle` over `class` on `render()` updates**: `class` (including object syntax `class: { active: true }`) replaces the element's entire class list and will wipe base or `delegate` selector classes (e.g. `td.c`). Use `classToggle: { active: true }` whenever updating state classes while preserving existing ones; for mutually exclusive state classes (e.g. `bg1` -> `bg2`), explicitly set the previous class to `false` (`classToggle: { bg1: false, bg2: true }`) so stale classes do not accumulate.
+16. **`target` must be a DOM Node (never a selector string)**: Passing a CSS selector string (e.g. `target: '#app'`) or non-DOM object to `render()`, `clear()`, `destroy()`, or `data.get/set/clear()` throws a `TypeError` — pass `document.querySelector('#app')`. `null`, `undefined`, and `false` (e.g. `cond && el`) safely no-op (with a console warning in `render()`).
+
+## 5. Official Plugin: `mwoya.store.js` (Optional Zero-Magic Store)
+
+Separate file (`plugins/mwoya.store.js` + `plugins/mwoya.store.d.ts`, ~3.1 KB gzipped unminified). Register via `mw.use({ plugin: mwoyaStore })` to add `mw.store`.
+
+- `const store = mw.store.create({ initial, maxReentrancy? })` — Creates a store with an initial snapshot. Re-entrant `set()` calls inside listeners are supported and guarded by a default max depth of `100` (configurable via `maxReentrancy`; avoid `Infinity` unless intentional, as it disables the infinite-loop guard).
+- `store.get()` — Returns current state.
+- `store.set(patchOrUpdater)` — Shallow-merges plain objects or runs `(prev) => next`, batching multiple synchronous calls into one microtask flush. Plain-object patches whose keys are all `Object.is`-equal to current values are skipped; updater functions returning a new object reference always notify (even with identical field values). Never mutate state in place (e.g. `store.get().list.push(...)` is not detected — always return a new array/object).
+- `store.flush()` — Flushes pending notifications synchronously (useful for tests or layout reads).
+- `store.subscribe(fn, { immediate? })` — Calls `fn(next, prev)` on state changes; returns `unsubscribe()`. Inside listeners, prefer the passed `next`/`nextSlice` argument over `store.get()` in case a sibling listener triggers a re-entrant `set()`.
+- `store.watch(selector, fn, { immediate?, equal? })` — Calls `fn(nextSlice, prevSlice, state)` only when `selector(state)` changes (default: `shallowEqual`); returns `unsubscribe()`.
+- `store.reset()` / `store.destroy()` / `store.listenerCount()` — Reset to initial snapshot, clear all listeners, or inspect subscriber count.
+
+```js
+mw.use({ plugin: mwoyaStore });
+const store = mw.store.create({ initial: { count: 0, filter: '' } });
+
+const badge = mw.h({
+  tag: 'span',
+  ref: (el) => store.watch((s) => s.count, (c) => (el.textContent = String(c)), { immediate: true })
+}); // Automatically unsubscribes on mw.destroy/mw.clear
+```

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mwoya.js + mwoya.store.js — Todo Example</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; color: #1f2937; background: #f8fafc; }
+    body { margin: 0; padding: 32px 16px; display: flex; justify-content: center; }
+    .card { width: 100%; max-width: 480px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 24px; box-shadow: 0 8px 24px rgba(15,23,42,.06); }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    .sub { margin: 0 0 18px; font-size: 13px; color: #64748b; }
+    form { display: flex; gap: 8px; margin-bottom: 14px; }
+    input[type="text"] { flex: 1; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    button { padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #1f2937; font-size: 13px; cursor: pointer; }
+    button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    button.active { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .filters { display: flex; gap: 6px; }
+    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; }
+    li.done .label { text-decoration: line-through; color: #94a3b8; }
+    li .label { flex: 1; font-size: 14px; }
+    li .del { border: none; background: transparent; color: #ef4444; padding: 4px 8px; }
+    .empty { padding: 20px; text-align: center; color: #94a3b8; border: 1px dashed #cbd5e1; border-radius: 8px; font-size: 13px; }
+    .meta { margin-top: 14px; font-size: 12px; color: #64748b; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="../mwoya.js"></script>
+  <script src="../plugins/mwoya.store.js"></script>
+  <script>
+    const { h, render, data } = mw;
+    mw.use({ plugin: mwoyaStore });
+
+    let nextId = 4;
+    const store = mw.store.create({
+      initial: {
+        filter: 'all',
+        items: [
+          { id: 1, text: 'Try zero-build mwoya.js', done: true },
+          { id: 2, text: 'Connect official mwoya.store.js', done: false },
+          { id: 3, text: 'Inspect clean DOM in DevTools', done: false }
+        ]
+      }
+    });
+
+    function TodoRow(initialItem) {
+      const refs = {};
+      const el = h({
+        tag: 'li',
+        children: [
+          h({ tag: 'input', type: 'checkbox', ref: (n) => (refs.cb = n) }),
+          h({ tag: 'span', class: 'label', ref: (n) => (refs.label = n) }),
+          h({ tag: 'button', type: 'button', class: 'del', text: 'Delete' })
+        ]
+      });
+      function update(item) {
+        el.dataset.id = String(item.id);
+        render({ target: el, classToggle: { done: item.done } });
+        render({ target: refs.cb, checked: item.done });
+        refs.label.textContent = item.text;
+      }
+      update(initialItem);
+      return { el, update };
+    }
+
+    const refs = {};
+    const app = h({
+      tag: 'main',
+      class: 'card',
+      children: [
+        h({ tag: 'h1', text: 'mwoya.js Todo' }),
+        h({ tag: 'p', class: 'sub', text: 'Zero-build core + mwoya.store.js (keyed render, delegate, watch)' }),
+        h({
+          tag: 'form',
+          event: {
+            submit: (e) => {
+              e.preventDefault();
+              const { title } = data.get({ target: e.currentTarget });
+              const text = String(title || '').trim();
+              if (!text) return;
+              store.set((s) => ({ ...s, items: [...s.items, { id: nextId++, text, done: false }] }));
+              data.clear({ target: e.currentTarget });
+            }
+          },
+          children: [
+            h({ tag: 'input', type: 'text', name: 'title', placeholder: 'Add a task...', autocomplete: 'off' }),
+            h({ tag: 'button', type: 'submit', class: 'primary', text: 'Add' })
+          ]
+        }),
+        h({
+          tag: 'div',
+          class: 'bar',
+          children: [
+            h({
+              tag: 'div',
+              class: 'filters',
+              delegate: {
+                'click button[data-filter]': (_e, btn) => store.set({ filter: btn.dataset.filter })
+              },
+              children: ['all', 'active', 'done'].map((f) =>
+                h({
+                  tag: 'button',
+                  type: 'button',
+                  'data-filter': f,
+                  text: f[0].toUpperCase() + f.slice(1),
+                  ref: (btn) => store.watch(
+                    (s) => s.filter === f,
+                    (active) => render({ target: btn, classToggle: { active } }),
+                    { immediate: true }
+                  )
+                })
+              )
+            }),
+            h({ tag: 'button', type: 'button', text: 'Reset', event: { click: () => store.reset() } })
+          ]
+        }),
+        h({
+          tag: 'ul',
+          delegate: {
+            'change input[type="checkbox"]': (_e, cb) => {
+              const id = Number(cb.closest('li').dataset.id);
+              store.set((s) => ({
+                ...s,
+                items: s.items.map((it) => (it.id === id ? { ...it, done: cb.checked } : it))
+              }));
+            },
+            'click button.del': (_e, btn) => {
+              const id = Number(btn.closest('li').dataset.id);
+              store.set((s) => ({ ...s, items: s.items.filter((it) => it.id !== id) }));
+            }
+          },
+          ref: (ul) => {
+            refs.list = ul;
+            return store.watch(
+              (s) => s.items.filter((it) =>
+                s.filter === 'all' ? true : (s.filter === 'done' ? it.done : !it.done)
+              ),
+              (visible) => render({
+                target: ul,
+                items: visible,
+                key: 'id',
+                create: TodoRow,
+                empty: () => h({ tag: 'li', class: 'empty', text: 'No tasks in this view.' })
+              }),
+              { immediate: true }
+            );
+          }
+        }),
+        h({
+          tag: 'div',
+          class: 'meta',
+          children: [
+            h({
+              tag: 'span',
+              ref: (el) => store.watch(
+                (s) => s.items.filter((it) => !it.done).length,
+                (left) => { el.textContent = `${left} remaining`; },
+                { immediate: true }
+              )
+            }),
+            h({ tag: 'span', text: 'mwoya.js v' + mw.version })
+          ]
+        })
+      ]
+    });
+
+    render({ target: document.querySelector('#app'), children: app });
+  </script>
+</body>
+</html>

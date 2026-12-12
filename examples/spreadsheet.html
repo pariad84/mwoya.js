@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MWOYA SHEET v2 — 컴포넌트화 수식 스프레드시트</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #cbd5e1;
+    --border-soft: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-ring: rgba(37, 99, 235, 0.25);
+    --flash: rgba(16, 185, 129, 0.28);
+    --err: #dc2626;
+    --err-soft: #fef2f2;
+    --ok: #059669;
+    --header-bg: #f1f5f9;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --border: #334155;
+    --border-soft: #1f2937;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --accent: #60a5fa;
+    --accent-soft: rgba(96, 165, 250, 0.16);
+    --accent-ring: rgba(96, 165, 250, 0.3);
+    --flash: rgba(52, 211, 153, 0.28);
+    --err: #f87171;
+    --err-soft: rgba(239, 68, 68, 0.16);
+    --ok: #34d399;
+    --header-bg: #172033;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Pretendard", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    font-size: 13px; line-height: 1.4;
+  }
+  button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  .sheet-app {
+    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+  }
+  .topbar {
+    background: var(--surface); border-bottom: 1px solid var(--border-soft);
+    padding: 10px 16px; display: flex; flex-wrap: wrap;
+    align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px;
+  }
+  .brand-badge {
+    width: 24px; height: 24px; border-radius: 6px;
+    background: linear-gradient(135deg, #059669, #2563eb);
+    color: #fff; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800;
+  }
+  .toolbar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface);
+    padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    transition: background 0.12s ease;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn-active {
+    background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+  }
+
+  .formula-bar {
+    background: var(--surface); border-bottom: 1px solid var(--border-soft);
+    padding: 7px 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .cell-addr {
+    min-width: 56px; text-align: center; font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 8px; font-size: 12.5px;
+  }
+  .fx-label {
+    font-style: italic; font-weight: 800; color: var(--text-muted);
+    font-family: Georgia, serif; font-size: 14px; padding: 0 2px;
+  }
+  .formula-input {
+    flex: 1; border: 1px solid var(--border); background: var(--bg);
+    border-radius: 6px; padding: 5px 10px; outline: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+  }
+  .formula-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-ring); }
+  .dep-chip {
+    font-size: 11.5px; color: var(--text-muted); white-space: nowrap;
+    background: var(--surface-2); padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--border-soft);
+  }
+
+  .telemetry-bar {
+    background: var(--surface-2); border-bottom: 1px solid var(--border-soft);
+    padding: 5px 16px; display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-muted);
+  }
+  .t-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .t-pill {
+    background: var(--surface); border: 1px solid var(--border-soft);
+    padding: 2px 8px; border-radius: 999px; font-weight: 600; color: var(--text);
+  }
+
+  .grid-viewport {
+    flex: 1; overflow: auto; background: var(--surface);
+  }
+  table.sheet-grid {
+    border-collapse: collapse; table-layout: fixed;
+    min-width: 860px; width: 100%;
+  }
+  .sheet-grid th, .sheet-grid td {
+    border: 1px solid var(--border-soft);
+    height: 31px; padding: 0; position: relative;
+  }
+  .sheet-grid thead th {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--header-bg); color: var(--text-muted);
+    font-weight: 700; font-size: 12px; text-align: center;
+    user-select: none; border-bottom: 1px solid var(--border);
+  }
+  .sheet-grid th.corner-th {
+    width: 44px; left: 0; z-index: 7;
+  }
+  .sheet-grid td.row-hdr {
+    position: sticky; left: 0; z-index: 4;
+    background: var(--header-bg); color: var(--text-muted);
+    font-weight: 700; font-size: 11.5px; text-align: center;
+    user-select: none; width: 44px; border-right: 1px solid var(--border);
+  }
+  .sheet-grid th.col-active, .sheet-grid td.row-active {
+    background: var(--accent-soft); color: var(--accent);
+  }
+
+  .cell-td {
+    background: var(--surface); cursor: cell;
+    transition: background 0.35s ease;
+  }
+  .cell-td.cell-header-row {
+    background: var(--surface-2); font-weight: 700;
+  }
+  .cell-td.cell-summary-row {
+    background: var(--accent-soft); font-weight: 700;
+  }
+  .cell-td.cell-selected {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    z-index: 3;
+  }
+  .cell-td.cell-dep-target {
+    background: rgba(37, 99, 235, 0.09);
+  }
+  .cell-td.cell-flash {
+    background: var(--flash) !important;
+    transition: background 0.04s ease;
+  }
+  .cell-td.cell-error {
+    background: var(--err-soft); color: var(--err); font-weight: 700;
+  }
+
+  .cell-view {
+    width: 100%; height: 100%; padding: 0 8px;
+    display: flex; align-items: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .cell-view.align-right { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+  .cell-view.is-formula::before {
+    content: ''; position: absolute; top: 0; right: 0;
+    border-style: solid; border-width: 0 6px 6px 0;
+    border-color: transparent var(--ok) transparent transparent;
+  }
+  .cell-editor {
+    width: 100%; height: 100%; border: none; outline: none;
+    padding: 0 7px; background: var(--surface); color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+  }
+
+  .status-footer {
+    background: var(--surface); border-top: 1px solid var(--border-soft);
+    padding: 6px 16px; display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-muted);
+  }
+  .toast {
+    position: fixed; bottom: 38px; left: 50%; transform: translateX(-50%) translateY(8px);
+    background: #0f172a; color: #fff; padding: 7px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; opacity: 0; pointer-events: none;
+    transition: all 0.2s ease; z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script src="../mwoya.js"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  var h = mw.h;
+  var render = mw.render;
+
+  /* =========================================================
+     1. Zero-Magic Plugins via mw.use({ plugin })
+        - Minimal Selector Store (~25 lines)
+        - Explicit DAG Formula Engine
+     ========================================================= */
+  function shallowEq(a, b) {
+    if (Object.is(a, b)) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    var ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (var i = 0; i < ka.length; i++) if (!Object.is(a[ka[i]], b[ka[i]])) return false;
+    return true;
+  }
+
+  mw.use({
+    plugin: function uiStorePlugin(ctx) {
+      ctx.mw.createStore = function (initial) {
+        var state = initial;
+        var watchers = new Set();
+        return {
+          get: function () { return state; },
+          set: function (patch) {
+            var next = typeof patch === 'function' ? patch(state) : Object.assign({}, state, patch);
+            if (next === state) return;
+            state = next;
+            watchers.forEach(function (w) {
+              var slice = w.sel(state);
+              if (!shallowEq(w.prev, slice)) { w.prev = slice; w.fn(slice, state); }
+            });
+          },
+          watch: function (sel, fn) {
+            var entry = { sel: sel, fn: fn, prev: sel(state) };
+            watchers.add(entry);
+            fn(entry.prev, state);
+            return function () { watchers.delete(entry); };
+          }
+        };
+      };
+    }
+  });
+
+  mw.use({
+    plugin: function sheetEnginePlugin(ctx) {
+      var COLS_STR = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      function colToIdx(s) { return COLS_STR.indexOf(s.toUpperCase()); }
+      function idxToCol(i) { return COLS_STR[i] || ''; }
+      function parseRef(id) {
+        var m = /^([A-Z]+)(\d+)$/i.exec(id);
+        return m ? { col: colToIdx(m[1]), row: parseInt(m[2], 10) - 1 } : null;
+      }
+      function expandRange(a, b) {
+        var p1 = parseRef(a), p2 = parseRef(b);
+        if (!p1 || !p2) return [];
+        var out = [];
+        for (var r = Math.min(p1.row, p2.row); r <= Math.max(p1.row, p2.row); r++) {
+          for (var c = Math.min(p1.col, p2.col); c <= Math.max(p1.col, p2.col); c++) {
+            out.push(idxToCol(c) + (r + 1));
+          }
+        }
+        return out;
+      }
+      function extractDeps(raw) {
+        var deps = new Set();
+        if (typeof raw !== 'string' || raw.charAt(0) !== '=') return deps;
+        var expr = raw.slice(1).toUpperCase();
+        var rngRe = /\b([A-Z]\d+):([A-Z]\d+)\b/g, m;
+        while ((m = rngRe.exec(expr)) !== null) expandRange(m[1], m[2]).forEach(function (id) { deps.add(id); });
+        var cellRe = /\b([A-Z]\d+)\b/g, stripped = expr.replace(rngRe, ' ');
+        while ((m = cellRe.exec(stripped)) !== null) deps.add(m[1]);
+        return deps;
+      }
+      function evalFormula(raw, getNum) {
+        var expr = raw.slice(1).trim(), i = 0;
+        function skip() { while (i < expr.length && /\s/.test(expr[i])) i++; }
+        function parseExpr() {
+          var v = parseTerm();
+          while (true) {
+            skip();
+            if (expr[i] === '+') { i++; v += parseTerm(); }
+            else if (expr[i] === '-') { i++; v -= parseTerm(); }
+            else break;
+          }
+          return v;
+        }
+        function parseTerm() {
+          var v = parseFactor();
+          while (true) {
+            skip();
+            if (expr[i] === '*') { i++; v *= parseFactor(); }
+            else if (expr[i] === '/') {
+              i++;
+              var d = parseFactor();
+              if (d === 0) throw new Error('#DIV/0!');
+              v /= d;
+            } else break;
+          }
+          return v;
+        }
+        function parseFactor() {
+          skip();
+          if (expr[i] === '+') { i++; return parseFactor(); }
+          if (expr[i] === '-') { i++; return -parseFactor(); }
+          if (expr[i] === '(') {
+            i++; var v = parseExpr(); skip();
+            if (expr[i] !== ')') throw new Error('#ERR!');
+            i++; return v;
+          }
+          var numM = /^(\d+(\.\d+)?)/.exec(expr.slice(i));
+          if (numM) { i += numM[0].length; return parseFloat(numM[1]); }
+          var fnM = /^([A-Za-z]+)\s*\(/.exec(expr.slice(i));
+          if (fnM) {
+            var fn = fnM[1].toUpperCase(); i += fnM[0].length;
+            var vals = []; skip();
+            while (i < expr.length && expr[i] !== ')') {
+              skip();
+              var rngM = /^([A-Za-z]\d+):([A-Za-z]\d+)/.exec(expr.slice(i));
+              if (rngM) {
+                i += rngM[0].length;
+                expandRange(rngM[1], rngM[2]).forEach(function (cid) {
+                  var n = getNum(cid, true); if (n !== null) vals.push(n);
+                });
+              } else vals.push(parseExpr());
+              skip(); if (expr[i] === ',') i++;
+            }
+            if (expr[i] !== ')') throw new Error('#ERR!');
+            i++;
+            if (fn === 'SUM') return vals.reduce(function (a, b) { return a + b; }, 0);
+            if (fn === 'AVG' || fn === 'AVERAGE') return vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : 0;
+            if (fn === 'MIN') return vals.length ? Math.min.apply(null, vals) : 0;
+            if (fn === 'MAX') return vals.length ? Math.max.apply(null, vals) : 0;
+            if (fn === 'COUNT') return vals.length;
+            throw new Error('#NAME?');
+          }
+          var refM = /^([A-Za-z]\d+)/.exec(expr.slice(i));
+          if (refM) { i += refM[0].length; return getNum(refM[1].toUpperCase(), false); }
+          throw new Error('#ERR!');
+        }
+        var res = parseExpr(); skip();
+        if (i < expr.length || typeof res !== 'number' || !isFinite(res)) throw new Error('#ERR!');
+        return res;
+      }
+
+      ctx.mw.createSheetEngine = function (rows, cols) {
+        var rawMap = Object.create(null), valMap = Object.create(null), errMap = Object.create(null);
+        var depsOf = Object.create(null), dependentsOf = Object.create(null), cellSubs = Object.create(null);
+        var allIds = [];
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols; c++) {
+            var id = idxToCol(c) + (r + 1);
+            allIds.push(id);
+            rawMap[id] = ''; valMap[id] = ''; errMap[id] = null;
+            depsOf[id] = new Set(); dependentsOf[id] = new Set();
+          }
+        }
+        function setDeps(id, nextDeps) {
+          depsOf[id].forEach(function (d) { if (dependentsOf[d]) dependentsOf[d].delete(id); });
+          depsOf[id] = nextDeps;
+          nextDeps.forEach(function (d) { if (dependentsOf[d]) dependentsOf[d].add(id); });
+        }
+        function topoSort(nodes) {
+          var set = new Set(nodes), indeg = Object.create(null);
+          nodes.forEach(function (id) { indeg[id] = 0; });
+          nodes.forEach(function (id) {
+            depsOf[id].forEach(function (d) { if (set.has(d) && d !== id) indeg[id]++; });
+          });
+          var q = nodes.filter(function (id) { return indeg[id] === 0; }), sorted = [];
+          while (q.length) {
+            var u = q.shift(); sorted.push(u);
+            dependentsOf[u].forEach(function (v) { if (set.has(v) && v !== u && --indeg[v] === 0) q.push(v); });
+          }
+          var cycleSet = new Set();
+          nodes.forEach(function (id) {
+            if (sorted.indexOf(id) === -1 || depsOf[id].has(id)) {
+              cycleSet.add(id);
+              if (sorted.indexOf(id) === -1) sorted.push(id);
+            }
+          });
+          return { list: sorted, cycleSet: cycleSet };
+        }
+        function evalOne(id, cycleSet) {
+          var raw = rawMap[id];
+          if (!raw) { valMap[id] = ''; errMap[id] = null; return; }
+          if (raw.charAt(0) !== '=') {
+            var num = Number(raw);
+            valMap[id] = (raw.trim() !== '' && !isNaN(num)) ? num : raw;
+            errMap[id] = null; return;
+          }
+          if (cycleSet && cycleSet.has(id)) { valMap[id] = '#CYCLE!'; errMap[id] = '#CYCLE!'; return; }
+          try {
+            var out = evalFormula(raw, function (refId, ignoreText) {
+              if (!(refId in rawMap)) throw new Error('#REF!');
+              if (refId === id || (cycleSet && cycleSet.has(refId))) throw new Error('#CYCLE!');
+              if (errMap[refId]) throw new Error(errMap[refId]);
+              var v = valMap[refId];
+              if (v === '' || v === undefined) return ignoreText ? null : 0;
+              if (typeof v === 'number') return v;
+              if (ignoreText) return null;
+              throw new Error('#VALUE!');
+            });
+            valMap[id] = Math.round(out * 10000) / 10000; errMap[id] = null;
+          } catch (e) { valMap[id] = e.message || '#ERR!'; errMap[id] = valMap[id]; }
+        }
+        function collectAffected(startId) {
+          var order = [], visited = new Set([startId]), maxDepth = 0;
+          var q = [{ id: startId, d: 0 }];
+          while (q.length) {
+            var cur = q.shift(); order.push(cur.id);
+            if (cur.d > maxDepth) maxDepth = cur.d;
+            dependentsOf[cur.id].forEach(function (nid) {
+              if (!visited.has(nid)) { visited.add(nid); q.push({ id: nid, d: cur.d + 1 }); }
+            });
+          }
+          var topo = topoSort(order);
+          return { list: topo.list, cycleSet: topo.cycleSet, maxDepth: maxDepth };
+        }
+
+        return {
+          rows: rows, cols: cols, allIds: allIds,
+          getRaw: function (id) { return rawMap[id] || ''; },
+          getVal: function (id) { return valMap[id]; },
+          getErr: function (id) { return errMap[id]; },
+          getDeps: function (id) { return Array.from(depsOf[id] || []); },
+          getDependents: function (id) { return Array.from(dependentsOf[id] || []); },
+          subscribeCell: function (id, fn) {
+            cellSubs[id] = fn;
+            return function () { if (cellSubs[id] === fn) delete cellSubs[id]; };
+          },
+          loadData: function (map) {
+            allIds.forEach(function (id) {
+              rawMap[id] = (map && map[id] !== undefined) ? String(map[id]) : '';
+              setDeps(id, extractDeps(rawMap[id]));
+            });
+            var topo = topoSort(allIds);
+            topo.list.forEach(function (id) { evalOne(id, topo.cycleSet); });
+            allIds.forEach(function (id) { if (cellSubs[id]) cellSubs[id](false); });
+          },
+          setCell: function (id, nextRaw) {
+            var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            rawMap[id] = String(nextRaw == null ? '' : nextRaw);
+            setDeps(id, extractDeps(rawMap[id]));
+            var aff = collectAffected(id), patched = 0;
+            aff.list.forEach(function (cid) {
+              evalOne(cid, aff.cycleSet);
+              if (cellSubs[cid]) { cellSubs[cid](cid !== id); patched++; }
+            });
+            var ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0;
+            return { sourceId: id, recalcCount: aff.list.length, patchedDom: patched, maxDepth: aff.maxDepth, ms: ms };
+          },
+          dumpRaw: function () {
+            var out = {};
+            allIds.forEach(function (id) { if (rawMap[id] !== '') out[id] = rawMap[id]; });
+            return out;
+          }
+        };
+      };
+    }
+  });
+
+  /* =========================================================
+     2. UI Primitives + Presets + Shared Store
+     ========================================================= */
+  var UI = {
+    box: function (cls, children, extra) { return h(Object.assign({ tag: 'div', class: cls, children: children }, extra || {})); },
+    btn: function (text, opts) {
+      opts = opts || {};
+      var spec = { tag: 'button', type: 'button', class: opts.cls || 'btn', text: text };
+      if (opts.ref) spec.ref = opts.ref;
+      if (opts.onClick) spec.event = { click: opts.onClick };
+      return h(spec);
+    }
+  };
+
+  var ROWS = 20, COLS = 8, COL_NAMES = 'ABCDEFGH', STORAGE_KEY = 'mwoya_sheet_v1';
+  var PRESET_BUDGET = {
+    A1: '항목', B1: '단가(원)', C1: '수량', D1: '소계', E1: '부가세(10%)', F1: '합계', G1: '비중(%)', H1: '비고',
+    A2: '클라우드 서버', B2: '120000', C2: '4', D2: '=B2*C2', E2: '=D2*0.1', F2: '=D2+E2', G2: '=F2/F8*100', H2: 'B2·C2 수정 테스트',
+    A3: 'CDN 트래픽', B3: '45000', C3: '6', D3: '=B3*C3', E3: '=D3*0.1', F3: '=D3+E3', G3: '=F3/F8*100', H3: '연쇄 수식 적용',
+    A4: 'AI API 사용량', B4: '85000', C4: '5', D4: '=B4*C4', E4: '=D4*0.1', F4: '=D4+E4', G4: '=F4/F8*100', H4: '자동 재계산',
+    A5: '디자인 툴 구독', B5: '32000', C5: '3', D5: '=B5*C5', E5: '=D5*0.1', F5: '=D5+E5', G5: '=F5/F8*100', H5: '팀 좌석',
+    A6: '도메인·모니터링', B6: '28000', C6: '2', D6: '=B6*C6', E6: '=D6*0.1', F6: '=D6+E6', G6: '=F6/F8*100', H6: '고정비',
+    A8: '총합계', B8: '=AVG(B2:B6)', C8: '=SUM(C2:C6)', D8: '=SUM(D2:D6)', E8: '=SUM(E2:E6)', F8: '=SUM(F2:F6)', G8: '=SUM(G2:G6)', H8: '평균단가 / 총합',
+    A9: '월 예산 한도', F9: '2000000', H9: '기준 예산',
+    A10: '예산 잔액', F10: '=F9-F8', H10: '잔액 = F9-F8',
+    A12: '최고 합계 항목', F12: '=MAX(F2:F6)', H12: 'MAX(F2:F6)',
+    A13: '최저 합계 항목', F13: '=MIN(F2:F6)', H13: 'MIN(F2:F6)'
+  };
+
+  function buildChainPreset() {
+    var m = { A1: '시드 값 (여기 수정!)', B1: '10', A2: '50셀 연쇄 체인 →', H1: 'B1을 바꾸면 50셀이 연쇄 갱신됩니다' };
+    var prev = 'B1', n = 0;
+    for (var r = 3; r <= 12 && n < 50; r++) {
+      for (var c = 0; c < 5 && n < 50; c++) {
+        var id = 'ABCDE'[c] + r; m[id] = '=' + prev + '+1'; prev = id; n++;
+      }
+    }
+    m.G3 = '체인 최종값'; m.H3 = '=' + prev; m.G4 = '체인 합계'; m.H4 = '=SUM(A3:E12)';
+    return m;
+  }
+
+  var engine = mw.createSheetEngine(ROWS, COLS);
+  var store = mw.createStore({
+    selectedId: 'B2',
+    editingDraft: null,
+    activePreset: 'budget',
+    theme: 'light',
+    telemetry: null,
+    revision: 0
+  });
+
+  var toastEl = null, toastTimer = null;
+  function showToast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg; toastEl.className = 'toast show';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.className = 'toast'; }, 2000);
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ data: engine.dumpRaw(), theme: store.get().theme })); } catch (e) {}
+  }
+
+  var actions = {
+    select: function (id) { store.set({ selectedId: id, editingDraft: null }); },
+    commitCell: function (id, raw) {
+      var info = engine.setCell(id, raw);
+      saveState();
+      store.set(function (st) { return Object.assign({}, st, { editingDraft: null, telemetry: info, revision: st.revision + 1 }); });
+      return info;
+    },
+    switchPreset: function (name) {
+      var data = name === 'budget' ? PRESET_BUDGET : (name === 'chain' ? buildChainPreset() : {});
+      var startCell = name === 'budget' ? 'B2' : (name === 'chain' ? 'B1' : 'A1');
+      store.set({ activePreset: name, selectedId: startCell, editingDraft: null, telemetry: null });
+      engine.loadData(data);
+      store.set(function (st) { return Object.assign({}, st, { revision: st.revision + 1 }); });
+      saveState();
+      showToast(name === 'budget' ? '월간 예산 시뮬레이터를 불러왔습니다.' : (name === 'chain' ? '50셀 연쇄 체인을 불러왔습니다. B1 값을 바꿔보세요!' : '빈 시트로 초기화했습니다.'));
+    },
+    toggleTheme: function () {
+      store.set(function (st) { return Object.assign({}, st, { theme: st.theme === 'dark' ? 'light' : 'dark' }); });
+      saveState();
+    },
+    exportCsv: function () {
+      var lines = [];
+      for (var r = 1; r <= ROWS; r++) {
+        var row = [];
+        for (var c = 0; c < COLS; c++) {
+          var s = String(engine.getVal(COL_NAMES[c] + r) || '').replace(/"/g, '""');
+          row.push(s.indexOf(',') !== -1 ? '"' + s + '"' : s);
+        }
+        lines.push(row.join(','));
+      }
+      try {
+        var url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+        var a = document.createElement('a'); a.href = url; a.download = 'mwoya-sheet.csv';
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        showToast('CSV 파일로 내보냈습니다.');
+      } catch (e) { showToast('이 환경에서는 파일 다운로드를 지원하지 않습니다.'); }
+    }
+  };
+
+  /* =========================================================
+     3. Four Independent Components (Zero Global ui Bag!)
+     ========================================================= */
+
+  /* Component 1: Topbar */
+  function TopbarComponent() {
+    var presetBtns = {}, themeBtn;
+    return h({
+      tag: 'header', class: 'topbar',
+      ref: function () {
+        return store.watch(
+          function (st) { return { preset: st.activePreset, theme: st.theme }; },
+          function (s) {
+            if (typeof document !== 'undefined' && document.documentElement) {
+              document.documentElement.setAttribute('data-theme', s.theme);
+            }
+            if (themeBtn) themeBtn.textContent = s.theme === 'dark' ? '라이트' : '다크';
+            Object.keys(presetBtns).forEach(function (k) {
+              presetBtns[k].className = k === s.preset ? 'btn btn-active' : 'btn';
+            });
+          }
+        );
+      },
+      children: [
+        UI.box('brand', [h({ tag: 'span', class: 'brand-badge', text: 'S' }), h({ tag: 'span', text: 'MWOYA SHEET v2' })]),
+        UI.box('toolbar-group', [
+          UI.btn('예산 시뮬레이터', { cls: 'btn btn-active', ref: function (n) { presetBtns.budget = n; }, onClick: function () { actions.switchPreset('budget'); } }),
+          UI.btn('50셀 연쇄 체인', { ref: function (n) { presetBtns.chain = n; }, onClick: function () { actions.switchPreset('chain'); } }),
+          UI.btn('빈 시트', { ref: function (n) { presetBtns.empty = n; }, onClick: function () { actions.switchPreset('empty'); } }),
+          UI.btn('CSV 내보내기', { onClick: actions.exportCsv }),
+          UI.btn('다크', { ref: function (n) { themeBtn = n; }, onClick: actions.toggleTheme })
+        ])
+      ]
+    });
+  }
+
+  /* Component 2: Formula Bar */
+  function FormulaBarComponent() {
+    var addrEl, inputEl, depEl;
+    return UI.box('formula-bar', [
+      UI.box('cell-addr', null, { text: 'B2', ref: function (n) { addrEl = n; } }),
+      h({ tag: 'span', class: 'fx-label', text: 'fx' }),
+      h({
+        tag: 'input', type: 'text', class: 'formula-input',
+        placeholder: '값 또는 수식 입력 (예: =SUM(D2:D6), =B2*C2, =AVG(B2:B6))',
+        ref: function (n) { inputEl = n; },
+        event: {
+          keydown: function (e) {
+            var id = store.get().selectedId;
+            if (e.key === 'Enter') { e.preventDefault(); actions.commitCell(id, e.target.value); e.target.blur(); }
+            else if (e.key === 'Escape') { e.target.value = engine.getRaw(id); e.target.blur(); }
+          }
+        }
+      }),
+      h({ tag: 'span', class: 'dep-chip', ref: function (n) { depEl = n; } })
+    ], {
+      ref: function () {
+        return store.watch(
+          function (st) { return { id: st.selectedId, rev: st.revision, draft: st.editingDraft }; },
+          function (s) {
+            addrEl.textContent = s.id;
+            inputEl.value = s.draft !== null ? s.draft : engine.getRaw(s.id);
+            depEl.textContent = '참조 ' + engine.getDeps(s.id).length + '개 · 영향받는 셀 ' + engine.getDependents(s.id).length + '개';
+          }
+        );
+      }
+    });
+  }
+
+  /* Component 3: Telemetry Bar */
+  function TelemetryBarComponent() {
+    var recalcEl, depthEl, timeEl;
+    return UI.box('telemetry-bar', [
+      UI.box('t-pills', [
+        h({ tag: 'span', class: 't-pill', text: 'mwoya.js v' + mw.version + ' · 컴포넌트 v2' }),
+        h({ tag: 'span', class: 't-pill', ref: function (n) { recalcEl = n; } }),
+        h({ tag: 'span', class: 't-pill', ref: function (n) { depthEl = n; } }),
+        h({ tag: 'span', class: 't-pill', ref: function (n) { timeEl = n; } })
+      ]),
+      h({ tag: 'span', text: '지원 수식: =SUM · AVG · MIN · MAX · COUNT · + - * / () · 순환참조(#CYCLE!) 자동 감지' })
+    ], {
+      ref: function () {
+        return store.watch(
+          function (st) { return st.telemetry; },
+          function (info) {
+            if (!info) {
+              recalcEl.textContent = '초기 로드 완료 (전체 ' + (ROWS * COLS) + '셀)';
+              depthEl.textContent = '의존성 깊이: 대기';
+              timeEl.textContent = '패치 시간: 0.00ms';
+              return;
+            }
+            recalcEl.textContent = info.sourceId + ' 수정 → ' + (ROWS * COLS) + '셀 중 ' + info.recalcCount + '셀만 재계산 · ' + info.patchedDom + '셀 DOM 패치';
+            depthEl.textContent = '연쇄 깊이: ' + info.maxDepth + '단계';
+            timeEl.textContent = '소요: ' + info.ms.toFixed(2) + 'ms';
+          }
+        );
+      }
+    });
+  }
+
+  /* Component 4: Sheet Grid (Encapsulates Cell Refs, Inline Editing & Keyboard Nav) */
+  function SheetGridComponent() {
+    var cellTds = Object.create(null), colThs = [], rowThs = [];
+    var highlightedDeps = [], prevSelected = null;
+    var editingId = null, editorEl = null, editOriginRaw = '';
+
+    function formatDisplay(val, err, id) {
+      if (err) return err;
+      if (val === '' || val === undefined) return '';
+      if (typeof val === 'number') {
+        if (id.charAt(0) === 'G' && store.get().activePreset === 'budget') return val.toFixed(1) + '%';
+        return val.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+      }
+      return String(val);
+    }
+
+    function paintCell(id, flash) {
+      if (editingId === id) return;
+      var td = cellTds[id]; if (!td) return;
+      var raw = engine.getRaw(id), val = engine.getVal(id), err = engine.getErr(id);
+      var rowNum = parseInt(id.slice(1), 10), preset = store.get().activePreset;
+      var cls = ['cell-td'];
+      if (preset === 'budget' && rowNum === 1) cls.push('cell-header-row');
+      if (preset === 'budget' && rowNum === 8) cls.push('cell-summary-row');
+      if (id === store.get().selectedId) cls.push('cell-selected');
+      if (highlightedDeps.indexOf(id) !== -1) cls.push('cell-dep-target');
+      if (err) cls.push('cell-error');
+      td.className = cls.join(' ');
+      var viewCls = 'cell-view' + (typeof val === 'number' ? ' align-right' : '') + (raw.charAt(0) === '=' ? ' is-formula' : '');
+      render({ target: td, children: UI.box(viewCls, null, { text: formatDisplay(val, err, id) }) });
+      if (flash && td.classList) {
+        td.classList.add('cell-flash');
+        setTimeout(function () { if (td.classList) td.classList.remove('cell-flash'); }, 320);
+      }
+    }
+
+    function move(dr, dc) {
+      var id = store.get().selectedId;
+      var c = Math.max(0, Math.min(COLS - 1, COL_NAMES.indexOf(id.charAt(0)) + dc));
+      var r = Math.max(0, Math.min(ROWS - 1, parseInt(id.slice(1), 10) - 1 + dr));
+      actions.select(COL_NAMES[c] + (r + 1));
+    }
+
+    function commitInline() {
+      if (!editingId) return;
+      var id = editingId, val = editorEl ? editorEl.value : engine.getRaw(id);
+      editingId = null; editorEl = null;
+      actions.commitCell(id, val);
+    }
+    function cancelInline() {
+      if (!editingId) return;
+      var id = editingId;
+      editingId = null; editorEl = null;
+      paintCell(id, false);
+      store.set({ editingDraft: null });
+    }
+    function startInline(id, initChar) {
+      if (editingId === id) return;
+      if (editingId) commitInline();
+      actions.select(id);
+      editingId = id; editOriginRaw = engine.getRaw(id);
+      var td = cellTds[id]; if (!td) return;
+      var startVal = initChar !== undefined ? initChar : editOriginRaw;
+      store.set({ editingDraft: startVal });
+      editorEl = h({
+        tag: 'input', type: 'text', class: 'cell-editor', value: startVal,
+        event: {
+          input: function (e) { store.set({ editingDraft: e.target.value }); },
+          keydown: function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); commitInline(); move(1, 0); }
+            else if (e.key === 'Tab') { e.preventDefault(); commitInline(); move(0, e.shiftKey ? -1 : 1); }
+            else if (e.key === 'Escape') { e.preventDefault(); cancelInline(); }
+          },
+          blur: function () { if (editingId === id) commitInline(); }
+        }
+      });
+      render({ target: td, children: editorEl });
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () { if (editorEl && editorEl.focus) editorEl.focus(); });
+      }
+    }
+
+    var colHeaders = [h({ tag: 'th', class: 'corner-th', text: '' })];
+    for (var c = 0; c < COLS; c++) {
+      (function (ci) {
+        colHeaders.push(h({
+          tag: 'th', text: COL_NAMES[ci],
+          style: { width: ci === 0 ? '148px' : (ci === 7 ? '156px' : '102px') },
+          ref: function (n) { colThs[ci] = n; }
+        }));
+      })(c);
+    }
+    var bodyRows = [];
+    for (var r = 0; r < ROWS; r++) {
+      (function (ri) {
+        var tds = [h({ tag: 'td', class: 'row-hdr', text: String(ri + 1), ref: function (n) { rowThs[ri] = n; } })];
+        for (var c2 = 0; c2 < COLS; c2++) {
+          (function (ci) {
+            var id = COL_NAMES[ci] + (ri + 1);
+            tds.push(h({
+              tag: 'td', class: 'cell-td',
+              ref: function (el) {
+                cellTds[id] = el;
+                return engine.subscribeCell(id, function (flash) { paintCell(id, flash); });
+              },
+              event: {
+                click: function () { if (editingId && editingId !== id) commitInline(); actions.select(id); },
+                dblclick: function () { startInline(id); }
+              }
+            }));
+          })(c2);
+        }
+        bodyRows.push(h({ tag: 'tr', children: tds }));
+      })(r);
+    }
+
+    return UI.box('grid-viewport', [
+      h({
+        tag: 'table', class: 'sheet-grid',
+        children: [
+          h({ tag: 'thead', children: [h({ tag: 'tr', children: colHeaders })] }),
+          h({ tag: 'tbody', children: bodyRows })
+        ]
+      })
+    ], {
+      ref: function () {
+        var unsubSel = store.watch(
+          function (st) { return { id: st.selectedId, rev: st.revision }; },
+          function (s) {
+            if (prevSelected && cellTds[prevSelected]) cellTds[prevSelected].classList.remove('cell-selected');
+            highlightedDeps.forEach(function (d) { if (cellTds[d]) cellTds[d].classList.remove('cell-dep-target'); });
+            highlightedDeps = [];
+            colThs.forEach(function (th) { th.classList.remove('col-active'); });
+            rowThs.forEach(function (td) { td.classList.remove('row-active'); });
+
+            prevSelected = s.id;
+            if (cellTds[s.id]) cellTds[s.id].classList.add('cell-selected');
+            var ci = COL_NAMES.indexOf(s.id.charAt(0)), ri = parseInt(s.id.slice(1), 10) - 1;
+            if (colThs[ci]) colThs[ci].classList.add('col-active');
+            if (rowThs[ri]) rowThs[ri].classList.add('row-active');
+            engine.getDeps(s.id).forEach(function (d) {
+              if (cellTds[d]) { cellTds[d].classList.add('cell-dep-target'); highlightedDeps.push(d); }
+            });
+          }
+        );
+        var onKey = function (e) {
+          if (editingId) return;
+          var active = (typeof document !== 'undefined') ? document.activeElement : null;
+          if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+          if (e.key === 'ArrowDown') { e.preventDefault(); move(1, 0); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1, 0); }
+          else if (e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); move(0, 1); }
+          else if (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey)) { e.preventDefault(); move(0, -1); }
+          else if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); startInline(store.get().selectedId); }
+          else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); actions.commitCell(store.get().selectedId, ''); }
+          else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); startInline(store.get().selectedId, e.key); }
+        };
+        if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('keydown', onKey);
+        return function () {
+          unsubSel();
+          if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keydown', onKey);
+        };
+      }
+    });
+  }
+
+  /* =========================================================
+     4. Root Composition & Bootstrap
+     ========================================================= */
+  var appShell = UI.box('sheet-app', [
+    TopbarComponent(),
+    FormulaBarComponent(),
+    TelemetryBarComponent(),
+    SheetGridComponent(),
+    h({
+      tag: 'footer', class: 'status-footer',
+      children: [
+        h({ tag: 'span', text: '단축키: 방향키·Tab 이동 · Enter/더블클릭/바로 타이핑으로 편집 · Esc 취소 · Delete 지우기' }),
+        h({ tag: 'span', text: '초록색 플래시 = 의존성 그래프(DAG)로 자동 재계산된 셀만 부분 패치됨' })
+      ]
+    }),
+    UI.box('toast', null, { ref: function (n) { toastEl = n; } })
+  ]);
+
+  render({ target: document.getElementById('app'), children: appShell });
+
+  // Load saved data or default budget preset
+  var initialData = PRESET_BUDGET;
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved && saved.data && Object.keys(saved.data).length) {
+      initialData = saved.data;
+      if (saved.theme === 'dark') store.set({ theme: 'dark' });
+    }
+  } catch (e) {}
+  engine.loadData(initialData);
+  store.set(function (st) { return Object.assign({}, st, { revision: st.revision + 1 }); });
+
+  window.__MW_SHEET_V2__ = { engine: engine, store: store, actions: actions };
+})();
+</script>
+</body>
+</html>

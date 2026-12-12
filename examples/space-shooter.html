@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>mwoya.js v1.0.0 — 네온 스페이스 슈터 (60fps DOM/SVG 액션)</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0f172a;
+    --border: #1e293b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --cyan: #22d3ee;
+    --pink: #f43f5e;
+    --amber: #fbbf24;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+  }
+  .shell { width: 100%; max-width: 560px; }
+  .hud {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .hud-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .hud-label { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+  .hud-val { font-size: 1.05rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .hud-val.cyan { color: var(--cyan); }
+  .hud-val.amber { color: var(--amber); }
+  .hud-val.pink { color: var(--pink); }
+
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    max-height: 640px;
+    background: radial-gradient(circle at 50% 20%, #111c36 0%, #050811 85%);
+    border: 1px solid #26354d;
+    border-radius: 14px;
+    overflow: hidden;
+    touch-action: none;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  }
+  .stage-wrap.hit-flash { box-shadow: inset 0 0 40px rgba(244, 63, 94, 0.55); }
+
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+
+  .entity {
+    position: absolute;
+    left: 0; top: 0;
+    will-change: transform;
+  }
+  .player { width: 38px; height: 38px; }
+  .player.invuln { opacity: 0.45; }
+
+  .bullet {
+    width: 6px; height: 16px;
+    border-radius: 999px;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+  }
+  .bullet.power {
+    background: var(--amber);
+    box-shadow: 0 0 12px var(--amber);
+  }
+
+  .enemy {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.68rem; font-weight: 800; color: #fff;
+  }
+  .enemy-fast { width: 28px; height: 28px; }
+  .enemy-normal { width: 36px; height: 36px; }
+  .enemy-tank { width: 46px; height: 46px; }
+
+  .powerup {
+    width: 26px; height: 26px;
+    border-radius: 999px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.78rem; font-weight: 900;
+    background: rgba(251, 191, 36, 0.22);
+    border: 2px solid var(--amber);
+    color: var(--amber);
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+  }
+
+  .spark {
+    width: 8px; height: 8px; border-radius: 999px;
+    background: var(--pink);
+    box-shadow: 0 0 8px var(--pink);
+  }
+
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(5, 8, 17, 0.78);
+    backdrop-filter: blur(4px);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; padding: 24px; z-index: 10;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay h2 { margin: 0 0 6px; font-size: 1.55rem; color: var(--cyan); }
+  .overlay p { margin: 0 0 16px; font-size: 0.88rem; color: var(--muted); max-width: 320px; }
+  .btn {
+    font: inherit; font-weight: 700; font-size: 0.95rem;
+    padding: 11px 24px; border-radius: 10px; border: none;
+    background: linear-gradient(135deg, #06b6d4, #2563eb);
+    color: #fff; cursor: pointer;
+    box-shadow: 0 8px 20px rgba(6, 182, 212, 0.35);
+  }
+  .btn:hover { filter: brightness(1.1); }
+
+  .footer-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 8px; font-size: 0.76rem; color: var(--muted);
+    flex-wrap: wrap; gap: 6px;
+  }
+  .kbd {
+    display: inline-block; padding: 1px 6px; border-radius: 4px;
+    background: var(--panel); border: 1px solid var(--border);
+    color: var(--text); font-size: 0.72rem;
+  }
+</style>
+</head>
+<body>
+<div id="app" class="shell"></div>
+
+<script src="../mwoya.js"></script>
+
+<script>
+(() => {
+  'use strict';
+
+  const { h, render } = mw;
+  const BEST_KEY = 'mwoya_shooter_best_v1';
+
+  // 논리 좌표계 (480 x 600) -> 실제 스테이지 크기에 비례 매핑
+  const W = 480;
+  const H = 600;
+
+  let nextId = 1;
+  const keys = Object.create(null);
+
+  const state = {
+    mode: 'title', // 'title' | 'playing' | 'gameover'
+    score: 0,
+    best: Number((typeof localStorage !== 'undefined' && localStorage.getItem(BEST_KEY)) || 0),
+    hp: 3,
+    wave: 1,
+    powerTimer: 0,
+    invulnTimer: 0,
+    hitFlash: 0,
+    player: { x: W / 2, y: H - 64 },
+    fireCooldown: 0,
+    spawnCooldown: 0,
+    bullets: [],
+    enemies: [],
+    powerups: [],
+    sparks: [],
+    fps: 60,
+    frameMs: 0
+  };
+
+  // HUD 이전 값 캐시 (60fps 중 값이 바뀔 때만 DOM 갱신!)
+  const hudCache = { score: -1, best: -1, hp: -1, fps: -1, entities: -1 };
+
+  // =========================================================================
+  // 1. SVG 스프라이트 팩토리 (mwoya.js 자동 SVG_NS)
+  // =========================================================================
+  function PlayerShipSvg() {
+    return h({
+      tag: 'svg',
+      viewBox: '0 0 40 40',
+      width: '38',
+      height: '38',
+      children: [
+        h({ tag: 'polygon', points: '20,2 35,34 20,27 5,34', fill: '#22d3ee', stroke: '#e0f2fe', 'stroke-width': '1.5' }),
+        h({ tag: 'polygon', points: '20,10 25,24 20,21 15,24', fill: '#0284c7' })
+      ]
+    });
+  }
+
+  function EnemySvg(kind) {
+    if (kind === 'fast') {
+      return h({
+        tag: 'svg', viewBox: '0 0 30 30', width: '28', height: '28',
+        children: [h({ tag: 'polygon', points: '15,28 28,4 15,10 2,4', fill: '#f43f5e' })]
+      });
+    }
+    if (kind === 'tank') {
+      return h({
+        tag: 'svg', viewBox: '0 0 46 46', width: '46', height: '46',
+        children: [
+          h({ tag: 'polygon', points: '23,2 42,13 42,33 23,44 4,33 4,13', fill: '#7c3aed', stroke: '#ddd6fe', 'stroke-width': '2' }),
+          h({ tag: 'circle', cx: '23', cy: '23', r: '8', fill: '#f43f5e' })
+        ]
+      });
+    }
+    return h({
+      tag: 'svg', viewBox: '0 0 36 36', width: '36', height: '36',
+      children: [
+        h({ tag: 'polygon', points: '18,2 34,18 18,34 2,18', fill: '#fb7185', stroke: '#ffe4e6', 'stroke-width': '1.5' })
+      ]
+    });
+  }
+
+  // =========================================================================
+  // 2. 키드 엔티티 행 팩토리 ({ el, update } — GPU translate3d 직접 갱신)
+  // =========================================================================
+  function createBulletNode(b) {
+    const el = h({
+      tag: 'div',
+      class: b.power ? 'entity bullet power' : 'entity bullet'
+    });
+    const update = (n) => {
+      el.style.transform = `translate3d(${(n.x - 3).toFixed(1)}px, ${(n.y - 8).toFixed(1)}px, 0)`;
+    };
+    update(b);
+    return { el, update };
+  }
+
+  function createEnemyNode(e) {
+    const half = e.r;
+    const el = h({
+      tag: 'div',
+      class: `entity enemy enemy-${e.kind}`,
+      children: [EnemySvg(e.kind)]
+    });
+    const update = (n) => {
+      el.style.transform = `translate3d(${(n.x - half).toFixed(1)}px, ${(n.y - half).toFixed(1)}px, 0)`;
+    };
+    update(e);
+    return { el, update };
+  }
+
+  function createPowerupNode(p) {
+    const el = h({ tag: 'div', class: 'entity powerup', text: '⚡' });
+    const update = (n) => {
+      el.style.transform = `translate3d(${(n.x - 13).toFixed(1)}px, ${(n.y - 13).toFixed(1)}px, 0)`;
+    };
+    update(p);
+    return { el, update };
+  }
+
+  function createSparkNode(s) {
+    const el = h({ tag: 'div', class: 'entity spark' });
+    const update = (n) => {
+      el.style.transform = `translate3d(${(n.x - 4).toFixed(1)}px, ${(n.y - 4).toFixed(1)}px, 0) scale(${n.life.toFixed(2)})`;
+      el.style.opacity = n.life.toFixed(2);
+    };
+    update(s);
+    return { el, update };
+  }
+
+  // =========================================================================
+  // 3. DOM 뼈대 구성 & ref로 60fps 루프 + 키보드 수명주기 통합 관리
+  // =========================================================================
+  const refs = {};
+  let scaleX = 1;
+  let scaleY = 1;
+
+  function syncScale() {
+    if (!refs.stage || !refs.stage.getBoundingClientRect) return;
+    const rect = refs.stage.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      scaleX = rect.width / W;
+      scaleY = rect.height / H;
+    }
+  }
+
+  function startGame() {
+    state.mode = 'playing';
+    state.score = 0;
+    state.hp = 3;
+    state.wave = 1;
+    state.powerTimer = 0;
+    state.invulnTimer = 0;
+    state.hitFlash = 0;
+    state.player.x = W / 2;
+    state.player.y = H - 64;
+    state.fireCooldown = 0;
+    state.spawnCooldown = 0.2;
+    state.bullets = [];
+    state.enemies = [];
+    state.powerups = [];
+    state.sparks = [];
+    render({ target: refs.overlay, hidden: true });
+    renderHud(true);
+    renderEntities();
+  }
+
+  function gameOver() {
+    state.mode = 'gameover';
+    if (state.score > state.best) {
+      state.best = state.score;
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem(BEST_KEY, String(state.best)); } catch {}
+    }
+    refs.ovTitle.textContent = 'GAME OVER';
+    refs.ovDesc.textContent = `최종 점수 ${state.score.toLocaleString('ko-KR')}점 (Wave ${state.wave}) · 최고 기록 ${state.best.toLocaleString('ko-KR')}점`;
+    refs.ovBtn.textContent = '다시 도전하기';
+    render({ target: refs.overlay, hidden: false });
+    renderHud(true);
+  }
+
+  function spawnExplosion(x, y, count = 6) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 70 + Math.random() * 110;
+      state.sparks.push({ id: nextId++, x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1 });
+    }
+  }
+
+  function stepPhysics(dt) {
+    if (state.mode !== 'playing') return;
+
+    state.wave = 1 + Math.floor(state.score / 500);
+    if (state.powerTimer > 0) state.powerTimer = Math.max(0, state.powerTimer - dt);
+    if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+    if (state.hitFlash > 0) state.hitFlash = Math.max(0, state.hitFlash - dt);
+
+    // 1) 플레이어 이동
+    const speed = 340;
+    let dx = 0, dy = 0;
+    if (keys.ArrowLeft || keys.KeyA) dx -= 1;
+    if (keys.ArrowRight || keys.KeyD) dx += 1;
+    if (keys.ArrowUp || keys.KeyW) dy -= 1;
+    if (keys.ArrowDown || keys.KeyS) dy += 1;
+    if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
+    state.player.x = Math.max(22, Math.min(W - 22, state.player.x + dx * speed * dt));
+    state.player.y = Math.max(40, Math.min(H - 26, state.player.y + dy * speed * dt));
+
+    // 2) 자동 연사
+    state.fireCooldown -= dt;
+    if (state.fireCooldown <= 0) {
+      const powered = state.powerTimer > 0;
+      state.fireCooldown = powered ? 0.11 : 0.16;
+      if (powered) {
+        state.bullets.push(
+          { id: nextId++, x: state.player.x - 11, y: state.player.y - 16, vy: -560, power: true },
+          { id: nextId++, x: state.player.x + 11, y: state.player.y - 16, vy: -560, power: true }
+        );
+      } else {
+        state.bullets.push({ id: nextId++, x: state.player.x, y: state.player.y - 18, vy: -540, power: false });
+      }
+    }
+
+    // 3) 적 스폰
+    state.spawnCooldown -= dt;
+    if (state.spawnCooldown <= 0) {
+      state.spawnCooldown = Math.max(0.24, 0.78 - state.wave * 0.055);
+      const roll = Math.random();
+      const kind = roll < 0.22 ? 'fast' : (roll > 0.84 ? 'tank' : 'normal');
+      const r = kind === 'fast' ? 14 : (kind === 'tank' ? 23 : 18);
+      const hp = kind === 'tank' ? 3 : 1;
+      const vy = (kind === 'fast' ? 230 : (kind === 'tank' ? 95 : 145)) + state.wave * 12;
+      state.enemies.push({
+        id: nextId++,
+        kind, r, hp,
+        x: r + Math.random() * (W - r * 2),
+        y: -r,
+        vx: kind === 'fast' ? (Math.random() - 0.5) * 90 : 0,
+        vy
+      });
+    }
+
+    // 4) 총알 이동
+    for (let i = state.bullets.length - 1; i >= 0; i--) {
+      const b = state.bullets[i];
+      b.y += b.vy * dt;
+      if (b.y < -20) state.bullets.splice(i, 1);
+    }
+
+    // 5) 적 이동 및 충돌 판정
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i];
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      if (e.x < e.r || e.x > W - e.r) e.vx = -e.vx;
+      if (e.y > H + 30) {
+        state.enemies.splice(i, 1);
+        continue;
+      }
+
+      // 총알 vs 적
+      let destroyed = false;
+      for (let j = state.bullets.length - 1; j >= 0; j--) {
+        const b = state.bullets[j];
+        const ddx = b.x - e.x, ddy = b.y - e.y;
+        if (ddx * ddx + ddy * ddy <= (e.r + 6) * (e.r + 6)) {
+          state.bullets.splice(j, 1);
+          e.hp -= 1;
+          if (e.hp <= 0) {
+            state.enemies.splice(i, 1);
+            state.score += e.kind === 'tank' ? 80 : (e.kind === 'fast' ? 40 : 25);
+            spawnExplosion(e.x, e.y, e.kind === 'tank' ? 8 : 5);
+            if (Math.random() < 0.14) {
+              state.powerups.push({ id: nextId++, x: e.x, y: e.y, vy: 110 });
+            }
+            destroyed = true;
+            break;
+          }
+        }
+      }
+      if (destroyed) continue;
+
+      // 플레이어 vs 적
+      if (state.invulnTimer <= 0) {
+        const pdx = state.player.x - e.x, pdy = state.player.y - e.y;
+        if (pdx * pdx + pdy * pdy <= (e.r + 14) * (e.r + 14)) {
+          state.enemies.splice(i, 1);
+          spawnExplosion(state.player.x, state.player.y, 8);
+          state.hp -= 1;
+          state.invulnTimer = 1.4;
+          state.hitFlash = 0.25;
+          if (state.hp <= 0) {
+            gameOver();
+            return;
+          }
+        }
+      }
+    }
+
+    // 6) 파워업 이동 & 획득
+    for (let i = state.powerups.length - 1; i >= 0; i--) {
+      const p = state.powerups[i];
+      p.y += p.vy * dt;
+      const dxp = p.x - state.player.x, dyp = p.y - state.player.y;
+      if (dxp * dxp + dyp * dyp <= 32 * 32) {
+        state.powerups.splice(i, 1);
+        state.powerTimer = 7;
+        state.score += 50;
+      } else if (p.y > H + 20) {
+        state.powerups.splice(i, 1);
+      }
+    }
+
+    // 7) 폭발 파티클
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const s = state.sparks[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt * 2.8;
+      if (s.life <= 0) state.sparks.splice(i, 1);
+    }
+  }
+
+  // 60fps 전용 경량 렌더 (HUD 제외, 오직 엔티티 좌표만 갱신)
+  function renderEntities() {
+    refs.player.style.transform = `translate3d(${(state.player.x * scaleX - 19).toFixed(1)}px, ${(state.player.y * scaleY - 19).toFixed(1)}px, 0)`;
+    render({ target: refs.player, classToggle: { invuln: state.invulnTimer > 0 } });
+    render({ target: refs.stage, classToggle: { 'hit-flash': state.hitFlash > 0 } });
+
+    const scaled = (arr) => (scaleX === 1 && scaleY === 1)
+      ? arr
+      : arr.map((it) => ({ ...it, x: it.x * scaleX, y: it.y * scaleY }));
+
+    render({ target: refs.bulletLayer, items: scaled(state.bullets), key: 'id', create: createBulletNode });
+    render({ target: refs.enemyLayer, items: scaled(state.enemies), key: 'id', create: createEnemyNode });
+    render({ target: refs.fxLayer, items: scaled(state.powerups), key: 'id', create: createPowerupNode });
+    render({ target: refs.sparkLayer, items: scaled(state.sparks), key: 'id', create: createSparkNode });
+  }
+
+  // HUD는 값이 바뀐 항목만 선택 갱신 (60fps 중 불필요한 텍스트 갱신 차단)
+  function renderHud(force = false) {
+    if (force || hudCache.score !== state.score) {
+      hudCache.score = state.score;
+      refs.hudScore.textContent = state.score.toLocaleString('ko-KR');
+    }
+    if (force || hudCache.best !== state.best) {
+      hudCache.best = state.best;
+      refs.hudBest.textContent = state.best.toLocaleString('ko-KR');
+    }
+    if (force || hudCache.hp !== state.hp) {
+      hudCache.hp = state.hp;
+      refs.hudHp.textContent = '♥'.repeat(Math.max(0, state.hp)) + '♡'.repeat(Math.max(0, 3 - state.hp));
+    }
+    const entityCount = state.bullets.length + state.enemies.length + state.powerups.length + state.sparks.length;
+    if (force || hudCache.fps !== state.fps || hudCache.entities !== entityCount) {
+      hudCache.fps = state.fps;
+      hudCache.entities = entityCount;
+      refs.hudFps.textContent = `${state.fps} / ${entityCount}`;
+    }
+  }
+
+  const root = h({
+    tag: 'div',
+    // ref 반환값으로 rAF 루프 + 키보드 + 리사이즈 리스너를 한 번에 자동 정리!
+    ref: () => {
+      let rafId = 0;
+      let lastTime = performance.now();
+      let fpsFrames = 0;
+      let fpsLast = lastTime;
+
+      const onKeyDown = (e) => {
+        keys[e.code] = true;
+        if (e.code === 'Space' && state.mode !== 'playing') { e.preventDefault(); startGame(); }
+      };
+      const onKeyUp = (e) => { keys[e.code] = false; };
+
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('keyup', onKeyUp);
+        window.addEventListener('resize', syncScale);
+      }
+
+      const loop = (now) => {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const t0 = performance.now();
+        if (state.mode === 'playing') {
+          stepPhysics(dt);
+          renderEntities();
+        }
+        state.frameMs = performance.now() - t0;
+
+        fpsFrames++;
+        if (now - fpsLast >= 500) {
+          state.fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+          fpsFrames = 0;
+          fpsLast = now;
+        }
+        renderHud(false);
+        rafId = requestAnimationFrame(loop);
+      };
+
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          syncScale();
+          renderEntities();
+          renderHud(true);
+          rafId = requestAnimationFrame(loop);
+        });
+      }
+
+      return () => {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+        if (typeof window !== 'undefined' && window.removeEventListener) {
+          window.removeEventListener('keydown', onKeyDown);
+          window.removeEventListener('keyup', onKeyUp);
+          window.removeEventListener('resize', syncScale);
+        }
+      };
+    },
+    children: [
+      h({
+        tag: 'div',
+        class: 'hud',
+        children: [
+          h({ tag: 'div', class: 'hud-box', children: [h({ tag: 'div', class: 'hud-label', text: 'SCORE' }), h({ tag: 'div', class: 'hud-val cyan', ref: (n) => (refs.hudScore = n), text: '0' })] }),
+          h({ tag: 'div', class: 'hud-box', children: [h({ tag: 'div', class: 'hud-label', text: 'BEST' }), h({ tag: 'div', class: 'hud-val amber', ref: (n) => (refs.hudBest = n), text: String(state.best) })] }),
+          h({ tag: 'div', class: 'hud-box', children: [h({ tag: 'div', class: 'hud-label', text: 'HP' }), h({ tag: 'div', class: 'hud-val pink', ref: (n) => (refs.hudHp = n), text: '♥♥♥' })] }),
+          h({ tag: 'div', class: 'hud-box', children: [h({ tag: 'div', class: 'hud-label', text: 'FPS / DOM' }), h({ tag: 'div', class: 'hud-val', ref: (n) => (refs.hudFps = n), text: '60 / 0' })] })
+        ]
+      }),
+      h({
+        tag: 'div',
+        class: 'stage-wrap',
+        ref: (n) => (refs.stage = n),
+        event: {
+          pointermove: (e) => {
+            if (state.mode !== 'playing' || !refs.stage.getBoundingClientRect) return;
+            const rect = refs.stage.getBoundingClientRect();
+            state.player.x = Math.max(22, Math.min(W - 22, (e.clientX - rect.left) / scaleX));
+            state.player.y = Math.max(40, Math.min(H - 26, (e.clientY - rect.top) / scaleY));
+          }
+        },
+        children: [
+          h({ tag: 'div', class: 'layer', ref: (n) => (refs.bulletLayer = n) }),
+          h({ tag: 'div', class: 'layer', ref: (n) => (refs.enemyLayer = n) }),
+          h({ tag: 'div', class: 'layer', ref: (n) => (refs.fxLayer = n) }),
+          h({ tag: 'div', class: 'layer', ref: (n) => (refs.sparkLayer = n) }),
+          h({ tag: 'div', class: 'entity player', ref: (n) => (refs.player = n), children: [PlayerShipSvg()] }),
+          h({
+            tag: 'div',
+            class: 'overlay',
+            ref: (n) => (refs.overlay = n),
+            children: [
+              h({ tag: 'h2', ref: (n) => (refs.ovTitle = n), text: 'MWOYA NEON SHOOTER' }),
+              h({ tag: 'p', ref: (n) => (refs.ovDesc = n), text: 'Canvas 없이 100% mwoya.js DOM/SVG만으로 구동되는 60fps 액션 슈터! ⚡ 파워업을 먹으면 7초간 더블샷!' }),
+              h({ tag: 'button', type: 'button', class: 'btn', ref: (n) => (refs.ovBtn = n), text: '게임 시작 (Space)', event: { click: startGame } })
+            ]
+          })
+        ]
+      }),
+      h({
+        tag: 'div',
+        class: 'footer-bar',
+        children: [
+          h({ tag: 'span', children: ['이동: ', h({ tag: 'span', class: 'kbd', text: 'WASD / 방향키 / 마우스' })] }),
+          h({ tag: 'span', text: '엔진: mwoya.js v1.0.0 (Pure DOM + SVG)' })
+        ]
+      })
+    ]
+  });
+
+  render({ target: document.getElementById('app'), children: root });
+  window.__SHOOTER_BENCH__ = { startGame, stepPhysics, renderEntities, renderHud, getState: () => state };
+})();
+</script>
+</body>
+</html>

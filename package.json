@@ -1,0 +1,44 @@
+{
+  "name": "mwoya.js",
+  "version": "1.0.0",
+  "description": "Ultra-simple, zero-dependency, zero-build Vanilla JS UI core with zero implicit magic.",
+  "main": "./mwoya.js",
+  "types": "./mwoya.d.ts",
+  "exports": {
+    ".": {
+      "types": "./mwoya.d.ts",
+      "default": "./mwoya.js"
+    },
+    "./store": {
+      "types": "./plugins/mwoya.store.d.ts",
+      "default": "./plugins/mwoya.store.js"
+    },
+    "./plugins/mwoya.store.js": {
+      "types": "./plugins/mwoya.store.d.ts",
+      "default": "./plugins/mwoya.store.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "mwoya.js",
+    "mwoya.d.ts",
+    "plugins/mwoya.store.js",
+    "plugins/mwoya.store.d.ts",
+    "llms.txt",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "mwoya",
+    "mwoya.js",
+    "dom",
+    "ui",
+    "vanilla-js",
+    "zero-dependency",
+    "no-build",
+    "lightweight",
+    "store"
+  ],
+  "license": "MIT",
+  "sideEffects": false
+}
