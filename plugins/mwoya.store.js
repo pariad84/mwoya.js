@@ -1,6 +1,6 @@
 /**
- * mwoya.store.js v1.1.0
- * Official zero-magic state store plugin for mwoya.js v1.1.0.
+ * mwoya.store.js v1.1.1
+ * Official zero-magic state store plugin for mwoya.js v1.1.1.
  *
  * Features:
  * - Microtask batching (multiple synchronous `set()` calls flush once)
@@ -17,7 +17,7 @@
 (function (global) {
     'use strict';
 
-    const VERSION = '1.1.0';
+    const VERSION = '1.1.1';
     const hasOwn = Object.prototype.hasOwnProperty;
     const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object' && module.exports !== null;
 
@@ -394,8 +394,8 @@
                     }
                 }
                 return () => {
-                    abortEntry(entry);
                     listeners.delete(entry);
+                    abortEntry(entry);
                 };
             },
 
@@ -432,8 +432,9 @@
                 destroyed = true;
                 pending = false;
                 reentryCount = 0;
-                listeners.forEach(abortEntry);
+                const snapshot = Array.from(listeners);
                 listeners.clear();
+                snapshot.forEach(abortEntry);
             },
 
             listenerCount() {

@@ -279,4 +279,42 @@ describe('mwoya.store.js plugin', () => {
     assert.equal(retriggeredAfterUnsub, false);
     store.destroy();
   });
+
+  it('prevents abortable watch re-triggering when abort callback flushes during unsubscribe() or destroy()', () => {
+    const store = inst.store.create({ initial: { q: 'a' } });
+    const calls = [];
+    const signals = [];
+    const unsub = store.watch(
+      (s) => s.q,
+      (q, _prev, _state, signal) => {
+        calls.push(q);
+        signals.push(signal);
+        if (q === 'a') {
+          signal.addEventListener('abort', () => {
+            store.set({ q: 'after-unsub' });
+            store.flush();
+          });
+        }
+      },
+      { immediate: true, abortable: true }
+    );
+
+    unsub();
+    assert.deepEqual(calls, ['a']);
+    assert.equal(signals.length, 1);
+    assert.equal(signals[0].aborted, true);
+
+    let countDuringDestroyAbort = -1;
+    store.watch(
+      (s) => s.q,
+      (_q, _prev, _state, signal) => {
+        signal.addEventListener('abort', () => {
+          countDuringDestroyAbort = store.listenerCount();
+        });
+      },
+      { immediate: true, abortable: true }
+    );
+    store.destroy();
+    assert.equal(countDuringDestroyAbort, 0);
+  });
 });

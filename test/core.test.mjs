@@ -469,4 +469,31 @@ describe('mwoya.js core', () => {
       console.warn = origWarn;
     }
   });
+
+  it('supports class instances implementing { el } handles in children and list create()', () => {
+    class Panel {
+      constructor(label) {
+        this.el = inst.h({ tag: 'span', text: label });
+      }
+      update(label) {
+        inst.render({ target: this.el, text: label });
+      }
+    }
+
+    const p = new Panel('hello');
+    const wrap = inst.h({ tag: 'div', children: [p] });
+    assert.equal(wrap.childNodes.length, 1);
+    assert.equal(wrap.childNodes[0], p.el);
+
+    const listHost = inst.h({ tag: 'div' });
+    inst.render({
+      target: listHost,
+      items: ['one', 'two'],
+      key: (_item, i) => i,
+      create: (item) => new Panel(item)
+    });
+    assert.equal(listHost.childNodes.length, 2);
+    assert.equal(listHost.childNodes[0].textContent, 'one');
+    assert.equal(listHost.childNodes[1].textContent, 'two');
+  });
 });

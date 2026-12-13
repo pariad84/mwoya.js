@@ -1,12 +1,12 @@
 /**
- * mwoya.js v1.1.0 — Ultra-simple, zero-dependency Vanilla JS UI core
+ * mwoya.js v1.1.1 — Ultra-simple, zero-dependency Vanilla JS UI core
  * Flat API: mw.h, mw.svg, mw.render, mw.clear, mw.destroy + mw.data + mw.use()
  */
 
 ((global) => {
     'use strict';
 
-    const VERSION = '1.1.0';
+    const VERSION = '1.1.1';
     const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object' && module.exports !== null;
 
     if (!isCommonJS && global.mw && global.mw.version) {
@@ -148,7 +148,7 @@
     }
 
     function extractCreatedNode(res) {
-        const el = isDomNode(res) ? res : (isPlainObject(res) ? res.el : null);
+        const el = isDomNode(res) ? res : (res !== null && typeof res === 'object' ? res.el : null);
         if (!isDomNode(el)) {
             throw new Error('[mw] "create" must return a DOM Node or { el, update }');
         }
@@ -536,7 +536,7 @@
                     console.warn(`[mw] non-SVG element <${String(child.tagName || '').toLowerCase()}> appended to <${String(parentEl.tagName || '').toLowerCase()}> (use mw.svg() instead)`);
                 }
                 out.push(child);
-            } else if (isPlainObject(child) && isDomNode(child.el)) {
+            } else if (typeof child === 'object' && isDomNode(child.el)) {
                 flattenChildren(child.el, parentEl, out);
             } else if (typeof child === 'string' || typeof child === 'number') {
                 out.push(document.createTextNode(String(child)));

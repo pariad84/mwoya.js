@@ -1,4 +1,4 @@
-# mwoya.js v1.1.0
+# mwoya.js v1.1.1
 
 Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
@@ -18,17 +18,17 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 ### Classic `<script>` (jsDelivr — GitHub tag)
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/mwoya.min.js"></script>
 <!-- Optional store plugin -->
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/plugins/mwoya.store.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/plugins/mwoya.store.min.js"></script>
 ```
 
 ### Native ES Modules (`<script type="module">`)
 
 ```html
 <script type="module">
-  import mw, { h, render } from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/mwoya.min.mjs';
-  import mwoyaStore from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/plugins/mwoya.store.min.mjs';
+  import mw, { h, render } from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/mwoya.min.mjs';
+  import mwoyaStore from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/plugins/mwoya.store.min.mjs';
 
   mw.use({ plugin: mwoyaStore });
 </script>
@@ -37,16 +37,16 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 ### npm / unpkg / jsDelivr (when published to npm)
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/mwoya.js@1.1.0/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mwoya.js@1.1.1/mwoya.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/mwoya.js@1.1.0/mwoya.min.js"></script>
+<script src="https://unpkg.com/mwoya.js@1.1.1/mwoya.min.js"></script>
 ```
 
 ## Quick Start (Pure Imperative, Zero Build)
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/mwoya.min.js"></script>
 <script>
   let count = 0;
 
@@ -73,8 +73,8 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/mwoya.min.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/plugins/mwoya.store.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/plugins/mwoya.store.min.js"></script>
 <script>
   mw.use({ plugin: mwoyaStore });
   const store = mw.store.create({ initial: { count: 0 } });

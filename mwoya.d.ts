@@ -1,5 +1,5 @@
 /**
- * TypeScript definitions for mwoya.js v1.1.0
+ * TypeScript definitions for mwoya.js v1.1.1
  * Zero-dependency, zero-build Vanilla JS UI core (single-object API).
  *
  * File must keep the `.d.ts` extension (`mwoya.d.ts`).
