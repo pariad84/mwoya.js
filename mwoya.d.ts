@@ -70,6 +70,7 @@ declare namespace mw {
     [K in MwCssLengthOrStringProp]?: string | null | false;
   } & {
     [cssVar: `--${string}`]: string | number | null | false;
+    [kebabProp: `${string}-${string}`]: string | number | null | false;
   };
 
   export type MwStyleValue = MwStyleObject | string | null | false | undefined;
@@ -264,18 +265,18 @@ declare namespace mw {
   }
 
   export interface MwDataGetOptions {
-    target: Element | Document | DocumentFragment | null | undefined;
+    target: MwNullableTarget<Element | Document | DocumentFragment>;
     /** When `true`, converts `type="number"`/`range` inputs to `number` (empty string -> `null`). */
     coerce?: boolean;
   }
 
   export interface MwDataSetOptions<E extends Element | Document | DocumentFragment = Element> {
-    target: E | null | undefined;
+    target: MwNullableTarget<E>;
     values: Record<string, unknown>;
   }
 
   export interface MwDataClearOptions<E extends Element | Document | DocumentFragment = Element> {
-    target: E | null | undefined;
+    target: MwNullableTarget<E>;
     /** Preserves `<input type="hidden">` by default; set `true` to clear hidden inputs too. */
     includeHidden?: boolean;
   }
@@ -284,10 +285,10 @@ declare namespace mw {
     get(opt: MwDataGetOptions): Record<string, unknown>;
     set<E extends Element | Document | DocumentFragment = Element>(
       opt: MwDataSetOptions<E>
-    ): E | null | undefined;
+    ): MwNullableTarget<E>;
     clear<E extends Element | Document | DocumentFragment = Element>(
       opt: MwDataClearOptions<E>
-    ): E | null | undefined;
+    ): MwNullableTarget<E>;
   }
 
   export interface MwPluginContext<O = unknown> {

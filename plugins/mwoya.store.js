@@ -60,17 +60,23 @@
 
     function cloneInitial(v, seen) {
         if (v === null || typeof v !== 'object') return v;
-        if (!seen && Object.getPrototypeOf(v) !== null && typeof structuredClone === 'function') {
-            try {
-                return structuredClone(v);
-            } catch (_) {
-                // Fallback for non-cloneable values (functions, DOM nodes, etc.)
-            }
-        }
         const map = seen || new WeakMap();
         if (map.has(v)) return map.get(v);
         if (v instanceof Date) return new Date(v.getTime());
         if (v instanceof RegExp) return new RegExp(v.source, v.flags);
+        if (v instanceof ArrayBuffer) {
+            const copy = v.slice(0);
+            map.set(v, copy);
+            return copy;
+        }
+        if (ArrayBuffer.isView(v)) {
+            const bufCopy = v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength);
+            const copy = v instanceof DataView
+                ? new DataView(bufCopy)
+                : new v.constructor(bufCopy);
+            map.set(v, copy);
+            return copy;
+        }
         if (v instanceof Map) {
             const m = new Map();
             map.set(v, m);
@@ -110,6 +116,25 @@
         }
         if (a instanceof RegExp || b instanceof RegExp) {
             return (a instanceof RegExp) && (b instanceof RegExp) && a.source === b.source && a.flags === b.flags;
+        }
+        if (ArrayBuffer.isView(a) || ArrayBuffer.isView(b)) {
+            if (!ArrayBuffer.isView(a) || !ArrayBuffer.isView(b)) return false;
+            if (a.constructor !== b.constructor || a.byteLength !== b.byteLength) return false;
+            const va = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+            const vb = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+            for (let i = 0; i < va.length; i++) {
+                if (va[i] !== vb[i]) return false;
+            }
+            return true;
+        }
+        if (a instanceof ArrayBuffer || b instanceof ArrayBuffer) {
+            if (!(a instanceof ArrayBuffer) || !(b instanceof ArrayBuffer) || a.byteLength !== b.byteLength) return false;
+            const va = new Uint8Array(a);
+            const vb = new Uint8Array(b);
+            for (let i = 0; i < va.length; i++) {
+                if (va[i] !== vb[i]) return false;
+            }
+            return true;
         }
         const map = seen || new Map();
         if (map.get(a) === b) return true;
@@ -206,11 +231,7 @@
                 pending = false;
                 const prevState = lastNotifiedState;
                 const nextState = state;
-                if (Object.is(prevState, nextState)) {
-                    listeners.forEach((e) => { if (e.skipState !== UNSET) e.skipState = UNSET; });
-                    reentryCount = 0;
-                    return;
-                }
+                const sameAsLastNotified = Object.is(prevState, nextState);
                 lastNotifiedState = nextState;
 
                 flushing = true;
@@ -227,6 +248,7 @@
                                     entry.prevSlice = nextSlice;
                                     if (entry.abortable) {
                                         abortEntry(entry);
+                                        if (destroyed || !listeners.has(entry)) continue;
                                         const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
                                         entry.controller = ctrl;
                                         entry.fn(nextSlice, oldSlice, nextState, ctrl ? ctrl.signal : undefined);
@@ -236,11 +258,13 @@
                                 }
                             } else {
                                 if (entry.skipState !== UNSET) {
-                                    const skipped = Object.is(entry.skipState, nextState);
+                                    const seenState = entry.skipState;
                                     entry.skipState = UNSET;
-                                    if (skipped) continue;
+                                    if (Object.is(seenState, nextState)) continue;
+                                    entry.fn(nextState, seenState);
+                                } else if (!sameAsLastNotified) {
+                                    entry.fn(nextState, prevState);
                                 }
-                                entry.fn(nextState, prevState);
                             }
                         } catch (err) {
                             console.error('[mw.store] listener error:', err);
@@ -384,8 +408,9 @@
                     const curState = state;
                     const nextSlice = selector(curState);
                     if (!initialized || !equal(prevSlice, nextSlice)) {
+                        const nextValue = compute(nextSlice, curState);
                         prevSlice = nextSlice;
-                        cached = compute(nextSlice, curState);
+                        cached = nextValue;
                         initialized = true;
                     }
                     return cached;

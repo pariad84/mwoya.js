@@ -267,7 +267,11 @@ const _mwoyaModule = { exports: {} };
             return;
         }
         const isSrcsetUrl = lowerKey === 'srcset'
-            && String(value).split(',').some((entry) => isUnsafeUrl(entry.trim().split(/\s+/)[0] || ''));
+            && String(value).split(',').some((entry) => {
+                const rawUrl = entry.trim().split(/\s+/)[0] || '';
+                const cleanUrl = entry.replace(/[\u0000-\u001F\u007F]/g, '').trim().split(/ +/)[0] || '';
+                return isUnsafeUrl(rawUrl) || isUnsafeUrl(cleanUrl);
+            });
         const isSvgAnimUrl = el.namespaceURI === SVG_NS
             && (lowerKey === 'to' || lowerKey === 'from' || lowerKey === 'values')
             && String(value).split(';').some((part) => isUnsafeUrl(part));
@@ -522,6 +526,13 @@ const _mwoyaModule = { exports: {} };
             if (Array.isArray(child)) {
                 for (const item of child) flattenChildren(item, parentEl, out);
             } else if (isDomNode(child)) {
+                if (child.nodeType === 11) {
+                    const fragChildren = Array.from(child.childNodes);
+                    for (let i = 0; i < fragChildren.length; i++) {
+                        flattenChildren(fragChildren[i], parentEl, out);
+                    }
+                    return;
+                }
                 if (parentEl && parentEl.namespaceURI === SVG_NS
                     && (parentEl.localName || parentEl.tagName || '').toLowerCase() !== 'foreignobject'
                     && child.nodeType === 1

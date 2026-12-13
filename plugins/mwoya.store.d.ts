@@ -32,8 +32,18 @@ declare namespace mwoyaStore {
 
   export type Unsubscribe = () => void;
 
+  type NonPlainObject =
+    | readonly unknown[]
+    | ((...args: never[]) => unknown)
+    | Date
+    | RegExp
+    | Map<unknown, unknown>
+    | Set<unknown>
+    | ArrayBuffer
+    | ArrayBufferView;
+
   export type StorePatch<S> =
-    | (S extends object ? Partial<S> : S)
+    | (S extends NonPlainObject ? S : S extends object ? Partial<S> : S)
     | ((prev: S) => S);
 
   export interface MwStore<S> {
@@ -86,12 +96,6 @@ declare namespace mwoyaStore {
 }
 
 declare const mwoyaStore: mwoyaStore.MwStorePlugin;
-
-declare module '../mwoya' {
-  interface MwInstance {
-    store: mwoyaStore.MwStoreApi;
-  }
-}
 
 declare global {
   namespace mw {
