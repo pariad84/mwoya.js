@@ -1,6 +1,6 @@
 # mwoya.js v2.0.0 — LLM / Developer Quick Reference
 
-Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~5.96 KB gzipped minified / ~8.48 KB unminified).
+Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~5.17 KB gzipped minified / ~7.51 KB unminified).
 Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.exports` in CommonJS), `mwoya.mjs` / `mwoya.min.mjs` (ES Modules with default + named exports).
 
 ## 1. Public API (10 functions + `mw.version`)
@@ -127,7 +127,7 @@ function Panel(store) {
 13. **`mw.data.get()` includes `disabled` controls**: Unlike native `FormData`, disabled inputs/selects inside `target` are still collected.
 14. **Do not mix nodes across `mw.createInstance()` instances**: Each instance owns an isolated `WeakMap`; `clear()`/`destroy()` on one instance will not run cleanups registered by another instance.
 15. **Prefer `classToggle` over `class` on `render()` updates**: `class` (including object syntax `class: { active: true }`) replaces the element's entire class list and will wipe base or `delegate` selector classes (e.g. `td.c`). Use `classToggle: { active: true }` whenever updating state classes while preserving existing ones; for mutually exclusive state classes (e.g. `bg1` -> `bg2`), explicitly set the previous class to `false` (`classToggle: { bg1: false, bg2: true }`) so stale classes do not accumulate.
-16. **`target` must be a DOM Node (never a selector string)**: Passing a CSS selector string (e.g. `target: '#app'`) or non-DOM object to `render()`, `clear()`, `destroy()`, or `data.get/set/clear()` throws a `TypeError` — pass `document.querySelector('#app')`. `null`, `undefined`, and `false` (e.g. `cond && el`) safely no-op (with a console warning in `render()`).
+16. **`target` must be a DOM Node (never a selector string)**: Passing a CSS selector string (e.g. `target: '#app'`) or non-DOM object to `render()`, `clear()`, `destroy()`, or `data.get/set/clear()` throws a `TypeError` — pass `document.querySelector('#app')`. `null`, `undefined`, and `false` (e.g. `cond && el`) safely no-op.
 
 ## 5. Official Plugin: `mwoya.store.js` (Optional Zero-Magic Store)
 

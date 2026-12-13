@@ -427,7 +427,7 @@ describe('mwoya.js core', () => {
     }
   });
 
-  it('flattens DocumentFragment children and warns if an HTML element is inside an SVG parent', () => {
+  it('flattens DocumentFragment children', () => {
     const frag = document.createDocumentFragment();
     const a = inst.h({ tag: 'span', text: 'a' });
     const b = inst.h({ tag: 'span', text: 'b' });
@@ -438,18 +438,6 @@ describe('mwoya.js core', () => {
     assert.equal(wrap.childNodes.length, 2);
     assert.equal(wrap.childNodes[0], a);
     assert.equal(wrap.childNodes[1], b);
-
-    const svgFrag = document.createDocumentFragment();
-    svgFrag.appendChild(inst.h({ tag: 'div', text: 'oops' }));
-    const origWarn = console.warn;
-    let warns = 0;
-    console.warn = () => { warns++; };
-    try {
-      inst.svg({ tag: 'svg', children: [svgFrag] });
-      assert.equal(warns, 1);
-    } finally {
-      console.warn = origWarn;
-    }
   });
 
   it('supports class instances implementing { el } handles in children and list create()', () => {

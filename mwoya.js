@@ -21,7 +21,6 @@
     // =========================================================================
 
     const SVG_NS = 'http://www.w3.org/2000/svg';
-    const XLINK_NS = 'http://www.w3.org/1999/xlink';
     const SCOPE_ATTR = 'data-mw-scope';
     const hasOwn = Object.prototype.hasOwnProperty;
 
@@ -68,18 +67,7 @@
     }
 
     function isDomNode(val) {
-        if (val === null || typeof val !== 'object') return false;
-        if (typeof Node !== 'undefined' && val instanceof Node) return true;
-        return typeof val.nodeType === 'number' && typeof val.nodeName === 'string';
-    }
-
-    function setOwnProp(obj, key, value) {
-        Object.defineProperty(obj, key, {
-            value,
-            writable: true,
-            enumerable: true,
-            configurable: true
-        });
+        return val !== null && typeof val === 'object' && typeof val.nodeType === 'number';
     }
 
     function computeLisSet(seq) {
@@ -110,10 +98,8 @@
 
     function placeByLis(parent, ordered) {
         const oldIndexMap = new Map();
-        if (parent.childNodes) {
-            for (let i = 0; i < parent.childNodes.length; i++) {
-                oldIndexMap.set(parent.childNodes[i], i);
-            }
+        for (let i = 0; i < parent.childNodes.length; i++) {
+            oldIndexMap.set(parent.childNodes[i], i);
         }
         const seq = new Array(ordered.length);
         for (let i = 0; i < ordered.length; i++) {
@@ -140,7 +126,7 @@
             throw new Error('[mw] "create" must return a DOM Node or { el, update }');
         }
         if (el.nodeType === 11) {
-            throw new TypeError('[mw] "create" must return a single Element/Node, not a DocumentFragment');
+            throw new TypeError('[mw] "create" cannot return a DocumentFragment');
         }
         return el;
     }
@@ -174,28 +160,14 @@
     }
 
     function applyClassToggle(el, map) {
-        if (typeof el.setAttribute !== 'function') return;
-        if (!isPlainObject(map)) {
-            console.warn('[mw] ignored unsupported "classToggle" value (expected object)');
-            return;
-        }
-        const current = (el.getAttribute && el.getAttribute('class')) || '';
-        const tokens = new Set(current.trim() ? current.trim().split(/\s+/) : []);
+        if (!isPlainObject(map)) return;
         for (const [key, val] of Object.entries(map)) {
-            const rawKey = key.trim();
-            if (!rawKey) continue;
             const active = Boolean(val);
-            for (const part of rawKey.split(/\s+/)) {
-                if (active) tokens.add(part);
-                else tokens.delete(part);
+            for (const part of key.trim().split(/\s+/)) {
+                if (part) el.classList.toggle(part, active);
             }
         }
-        const next = Array.from(tokens).join(' ');
-        if (next) {
-            el.setAttribute('class', next);
-        } else if (el.hasAttribute && el.hasAttribute('class')) {
-            el.removeAttribute('class');
-        }
+        if (el.classList.length === 0) el.removeAttribute('class');
     }
 
     const SAFE_DATA_URL_RE = /^data:image\/(png|jpe?g|gif|webp|avif)(?:[;,]|$)/i;
@@ -211,28 +183,15 @@
         return false;
     }
 
-    function removeAttr(el, key, lowerKey) {
-        if (lowerKey === 'xlink:href' && typeof el.removeAttributeNS === 'function') {
-            el.removeAttributeNS(XLINK_NS, 'href');
-        }
-        if (typeof el.removeAttribute === 'function') el.removeAttribute(key);
-    }
-
     function applyAttr(el, key, value, isUpdate) {
-        if (typeof el.setAttribute !== 'function') return;
         const lowerKey = key.toLowerCase();
         if (value === null || value === undefined) {
-            if (isUpdate) removeAttr(el, key, lowerKey);
+            if (isUpdate) el.removeAttribute(key);
             return;
         }
-        if (INLINE_EVENT_RE.test(lowerKey)) {
-            console.warn(`[mw] blocked inline event attribute "${key}" (use event: { click: ... } instead)`);
-            if (isUpdate) removeAttr(el, key, lowerKey);
-            return;
-        }
-        if (lowerKey === 'srcdoc') {
-            console.warn('[mw] blocked unsafe "srcdoc" attribute');
-            if (isUpdate) removeAttr(el, key, lowerKey);
+        if (INLINE_EVENT_RE.test(lowerKey) || lowerKey === 'srcdoc') {
+            console.warn(`[mw] blocked unsafe attribute "${key}"`);
+            if (isUpdate) el.removeAttribute(key);
             return;
         }
         if (typeof value === 'boolean' || BOOL_ATTRS[lowerKey]) {
@@ -243,17 +202,13 @@
             } else if (value) {
                 el.setAttribute(key, '');
             } else if (isUpdate) {
-                removeAttr(el, key, lowerKey);
+                el.removeAttribute(key);
             }
             return;
         }
         if (URL_ATTRS[lowerKey] && isUnsafeUrl(value)) {
             console.warn(`[mw] blocked unsafe URL in "${key}"`);
-            if (isUpdate) removeAttr(el, key, lowerKey);
-            return;
-        }
-        if (lowerKey === 'xlink:href' && typeof el.setAttributeNS === 'function') {
-            el.setAttributeNS(XLINK_NS, 'xlink:href', String(value));
+            if (isUpdate) el.removeAttribute(key);
             return;
         }
         el.setAttribute(key, String(value));
@@ -261,18 +216,14 @@
 
     function applyStyles(el, style, isUpdate) {
         if (style === null || style === false) {
-            if (isUpdate && el.removeAttribute) el.removeAttribute('style');
+            if (isUpdate) el.removeAttribute('style');
             return;
         }
         if (typeof style === 'string') {
-            if (el.setAttribute) el.setAttribute('style', style);
+            el.setAttribute('style', style);
             return;
         }
-        if (!isPlainObject(style)) {
-            console.warn('[mw] ignored unsupported "style" value (expected object, string, false, or null)');
-            return;
-        }
-        if (!el.style) return;
+        if (!isPlainObject(style)) return;
         for (const [key, value] of Object.entries(style)) {
             if (value === false || value === null || value === undefined) {
                 if (isUpdate) {
@@ -306,9 +257,6 @@
         const entries = [];
         const checkboxCounts = Object.create(null);
         const checkboxArrayKeys = Object.create(null);
-        if (!root.querySelectorAll) {
-            return { entries, checkboxCounts, checkboxArrayKeys };
-        }
         const nodes = root.querySelectorAll(BIND_SELECTOR);
         for (let i = 0; i < nodes.length; i++) {
             const el = nodes[i];
@@ -323,7 +271,7 @@
             entries.push([el, key, kind]);
             if (kind === 'checkbox') {
                 checkboxCounts[key] = (checkboxCounts[key] || 0) + 1;
-                if (el.hasAttribute && el.hasAttribute('data-mw-bind-array')) {
+                if (el.hasAttribute('data-mw-bind-array')) {
                     checkboxArrayKeys[key] = true;
                 }
             }
@@ -333,11 +281,8 @@
 
     function validateTarget(target, apiName) {
         if (target == null || target === false) return false;
-        if (typeof target === 'string') {
-            throw new TypeError(`[mw] ${apiName}() "target" must be a DOM Node, not selector string "${target}" (pass document.querySelector("${target}"))`);
-        }
-        if (typeof target.nodeType !== 'number') {
-            throw new TypeError(`[mw] ${apiName}() "target" must be a DOM Node (got ${typeof target})`);
+        if (!isDomNode(target)) {
+            throw new TypeError(`[mw] ${apiName}() "target" must be a DOM Node`);
         }
         return true;
     }
@@ -352,18 +297,18 @@
             for (const [el, key, kind] of entries) {
                 if (kind === 'checkbox') {
                     if (checkboxCounts[key] > 1 || checkboxArrayKeys[key]) {
-                        if (!hasOwn.call(result, key) || !Array.isArray(result[key])) setOwnProp(result, key, []);
+                        if (!hasOwn.call(result, key) || !Array.isArray(result[key])) result[key] = [];
                         if (el.checked) result[key].push(el.value);
                     } else {
-                        setOwnProp(result, key, el.checked);
+                        result[key] = el.checked;
                     }
                 } else if (kind === 'radio') {
-                    if (!hasOwn.call(result, key)) setOwnProp(result, key, null);
-                    if (el.checked) setOwnProp(result, key, el.value);
+                    if (!hasOwn.call(result, key)) result[key] = null;
+                    if (el.checked) result[key] = el.value;
                 } else if (kind === 'file') {
-                    setOwnProp(result, key, el.files);
+                    result[key] = el.files;
                 } else if (kind === 'select-multiple') {
-                    setOwnProp(result, key, Array.from(el.selectedOptions, (o) => o.value));
+                    result[key] = Array.from(el.selectedOptions, (o) => o.value);
                 } else if (kind === 'select' || kind === 'value') {
                     let val = el.value;
                     if (coerce && el.tagName === 'INPUT' && (el.type === 'number' || el.type === 'range')) {
@@ -373,9 +318,9 @@
                             if (Number.isFinite(num)) val = num;
                         }
                     }
-                    setOwnProp(result, key, val);
+                    result[key] = val;
                 } else {
-                    setOwnProp(result, key, el.textContent);
+                    result[key] = el.textContent;
                 }
             }
             return result;
@@ -426,7 +371,7 @@
                 else if (kind === 'select-multiple') {
                     for (const o of Array.from(el.options)) o.selected = false;
                 } else if (kind === 'select') {
-                    el.value = (el.options && el.options.length > 0) ? el.options[0].value : '';
+                    el.value = el.options.length > 0 ? el.options[0].value : '';
                 } else if (kind === 'value') el.value = '';
                 else el.textContent = '';
             }
@@ -497,51 +442,28 @@
             cleanupEl(target);
         }
 
-        function flattenChildren(child, parentEl, out) {
+        function flattenChildren(child, out) {
             if (child === null || child === undefined || child === false || child === true) return;
             if (Array.isArray(child)) {
-                for (const item of child) flattenChildren(item, parentEl, out);
+                for (const item of child) flattenChildren(item, out);
             } else if (isDomNode(child)) {
                 if (child.nodeType === 11) {
-                    const fragChildren = Array.from(child.childNodes);
-                    for (let i = 0; i < fragChildren.length; i++) {
-                        flattenChildren(fragChildren[i], parentEl, out);
-                    }
+                    for (const node of Array.from(child.childNodes)) flattenChildren(node, out);
                     return;
-                }
-                if (parentEl && parentEl.namespaceURI === SVG_NS
-                    && (parentEl.localName || parentEl.tagName || '').toLowerCase() !== 'foreignobject'
-                    && child.nodeType === 1
-                    && child.namespaceURI !== SVG_NS) {
-                    console.warn(`[mw] non-SVG element <${String(child.tagName || '').toLowerCase()}> appended to <${String(parentEl.tagName || '').toLowerCase()}> (use mw.svg() instead)`);
                 }
                 out.push(child);
             } else if (typeof child === 'object' && isDomNode(child.el)) {
-                flattenChildren(child.el, parentEl, out);
+                flattenChildren(child.el, out);
             } else if (typeof child === 'string' || typeof child === 'number') {
                 out.push(document.createTextNode(String(child)));
             } else {
-                console.warn('[mw] ignored unsupported child (wrap element specs with mw.h() or mw.svg()):', child);
+                console.warn('[mw] invalid child:', child);
             }
-        }
-
-        function dedupeNodes(nodes) {
-            if (nodes.length < 2) return nodes;
-            const seen = new Set();
-            const out = [];
-            for (let i = 0; i < nodes.length; i++) {
-                const n = nodes[i];
-                if (seen.has(n)) continue;
-                seen.add(n);
-                out.push(n);
-            }
-            return out;
         }
 
         function reconcileChildren(parent, rawChildren, isUpdate) {
-            const rawNext = [];
-            flattenChildren(rawChildren, parent, rawNext);
-            const nextNodes = dedupeNodes(rawNext);
+            const nextNodes = [];
+            flattenChildren(rawChildren, nextNodes);
 
             if (!isUpdate) {
                 if (nextNodes.length === 0) return;
@@ -555,7 +477,7 @@
             const nextSet = new Set(nextNodes);
             for (let i = 0; i < nextNodes.length; i++) {
                 const node = nextNodes[i];
-                if (node !== parent && typeof parent.contains === 'function' && parent.contains(node)) {
+                if (node !== parent && parent.contains(node)) {
                     retained.add(node);
                 }
             }
@@ -574,16 +496,14 @@
 
             cleanupDescendants(parent, retained);
 
-            const existing = parent.childNodes ? Array.from(parent.childNodes) : [];
+            const existing = Array.from(parent.childNodes);
             const deferredRemovals = [];
             for (let i = 0; i < existing.length; i++) {
                 const ch = existing[i];
                 if (nextSet.has(ch)) continue;
                 let holdsRetained = false;
-                if (typeof ch.contains === 'function') {
-                    for (const r of retained) {
-                        if (ch.contains(r)) { holdsRetained = true; break; }
-                    }
+                for (const r of retained) {
+                    if (ch.contains(r)) { holdsRetained = true; break; }
                 }
                 if (holdsRetained) deferredRemovals.push(ch);
                 else if (ch.parentNode === parent) parent.removeChild(ch);
@@ -640,10 +560,7 @@
                 if (isUpdate) clearListeners(el, 'eventOffs');
                 return;
             }
-            if (!isPlainObject(map)) {
-                console.warn('[mw] ignored unsupported "event" value (expected object, false, or null)');
-                return;
-            }
+            if (!isPlainObject(map)) return;
             const entries = [];
             let hasAdditions = false;
             for (const [type, spec] of Object.entries(map)) {
@@ -662,10 +579,7 @@
                 if (isUpdate) clearListeners(el, 'delegateOffs');
                 return;
             }
-            if (!isPlainObject(map)) {
-                console.warn('[mw] ignored unsupported "delegate" value (expected object, false, or null)');
-                return;
-            }
+            if (!isPlainObject(map)) return;
             const entries = [];
             let hasAdditions = false;
             for (const [rawKey, spec] of Object.entries(map)) {
@@ -681,13 +595,10 @@
                     hasAdditions = true;
                     listener = (e) => {
                         const origin = e && e.target;
-                        const start = origin && typeof origin.closest === 'function'
-                            ? origin
-                            : (origin && origin.parentNode && typeof origin.parentNode.closest === 'function'
-                                ? origin.parentNode : null);
+                        const start = origin && (origin.closest ? origin : origin.parentElement);
                         if (!start) return;
                         const matched = start.closest(selector);
-                        if (matched && (matched === el || (typeof el.contains === 'function' && el.contains(matched)))) {
+                        if (matched && el.contains(matched)) {
                             handler.call(matched, e, matched);
                         }
                     };
@@ -716,14 +627,11 @@
 
             if (props.class !== undefined) {
                 if (props.class === null || props.class === false) {
-                    if (isUpdate && el.removeAttribute) el.removeAttribute('class');
+                    if (isUpdate) el.removeAttribute('class');
                 } else {
                     const cls = normalizeClass(props.class);
-                    if (cls) {
-                        if (typeof el.setAttribute === 'function') el.setAttribute('class', cls);
-                    } else if (el.hasAttribute && el.hasAttribute('class')) {
-                        el.removeAttribute('class');
-                    }
+                    if (cls) el.setAttribute('class', cls);
+                    else if (el.hasAttribute('class')) el.removeAttribute('class');
                 }
             }
             if (hasOwn.call(props, 'classToggle') && props.classToggle !== undefined
@@ -829,10 +737,7 @@
                 const target = opt.target;
 
                 if (hasOwn.call(opt, 'items') && opt.items !== undefined) {
-                    if (!validateTarget(target, 'render')) {
-                        console.warn('[mw] render() called with empty "target"');
-                        return [];
-                    }
+                    if (!validateTarget(target, 'render')) return [];
 
                     const rawItems = opt.items;
                     const list = rawItems == null ? [] : (Array.isArray(rawItems) ? rawItems : Array.from(rawItems));
@@ -867,8 +772,6 @@
                         const keptSet = new Set();
                         const ordered = [];
                         const newlyCreated = [];
-                        let warnedNoUpdate = false;
-                        let warnedDuplicate = false;
 
                         try {
                             for (let i = 0; i < list.length; i++) {
@@ -878,10 +781,6 @@
                                     : (item != null ? item[keySpec] : i);
                                 const k = String(rawKey);
                                 const isDuplicate = nextMap.has(k);
-                                if (isDuplicate && !warnedDuplicate) {
-                                    warnedDuplicate = true;
-                                    console.warn(`[mw] duplicate key "${k}" in keyed render()`);
-                                }
                                 const existing = oldMap.get(k);
                                 const itemMeta = existing && metaMap.get(existing);
                                 const itemUpdate = itemMeta && itemMeta.itemUpdate;
@@ -893,10 +792,6 @@
                                     catch (err) { console.error('[mw] error in update:', err); }
                                     ordered.push(existing);
                                 } else {
-                                    if (existing && !isDuplicate && !warnedNoUpdate) {
-                                        warnedNoUpdate = true;
-                                        console.warn('[mw] keyed render() replaced node without an update hook (return { el, update } to reuse)');
-                                    }
                                     const res = createFn(item, i);
                                     const el = extractCreatedNode(res);
                                     newlyCreated.push(el);
@@ -915,7 +810,7 @@
                             throw err;
                         }
 
-                        const existingChildren = target.childNodes ? Array.from(target.childNodes) : [];
+                        const existingChildren = Array.from(target.childNodes);
                         for (let i = existingChildren.length - 1; i >= 0; i--) {
                             const child = existingChildren[i];
                             if (!keptSet.has(child)) {
@@ -949,10 +844,7 @@
                     return created;
                 }
 
-                if (!validateTarget(target, 'render')) {
-                    console.warn('[mw] render() called with empty "target"');
-                    return target;
-                }
+                if (!validateTarget(target, 'render')) return target;
                 applyProps(target, opt, true);
                 return target;
             },
