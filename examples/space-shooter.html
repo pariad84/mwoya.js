@@ -147,7 +147,7 @@
 (() => {
   'use strict';
 
-  const { h, render } = mw;
+  const { h, svg, render } = mw;
   const BEST_KEY = 'mwoya_shooter_best_v1';
 
   // 논리 좌표계 (480 x 600) -> 실제 스테이지 크기에 비례 매핑
@@ -181,41 +181,41 @@
   const hudCache = { score: -1, best: -1, hp: -1, fps: -1, entities: -1 };
 
   // =========================================================================
-  // 1. SVG 스프라이트 팩토리 (mwoya.js 자동 SVG_NS)
+  // 1. SVG 스프라이트 팩토리 (mw.svg 명시적 생성)
   // =========================================================================
   function PlayerShipSvg() {
-    return h({
+    return svg({
       tag: 'svg',
       viewBox: '0 0 40 40',
       width: '38',
       height: '38',
       children: [
-        h({ tag: 'polygon', points: '20,2 35,34 20,27 5,34', fill: '#22d3ee', stroke: '#e0f2fe', 'stroke-width': '1.5' }),
-        h({ tag: 'polygon', points: '20,10 25,24 20,21 15,24', fill: '#0284c7' })
+        svg({ tag: 'polygon', points: '20,2 35,34 20,27 5,34', fill: '#22d3ee', stroke: '#e0f2fe', 'stroke-width': '1.5' }),
+        svg({ tag: 'polygon', points: '20,10 25,24 20,21 15,24', fill: '#0284c7' })
       ]
     });
   }
 
   function EnemySvg(kind) {
     if (kind === 'fast') {
-      return h({
+      return svg({
         tag: 'svg', viewBox: '0 0 30 30', width: '28', height: '28',
-        children: [h({ tag: 'polygon', points: '15,28 28,4 15,10 2,4', fill: '#f43f5e' })]
+        children: [svg({ tag: 'polygon', points: '15,28 28,4 15,10 2,4', fill: '#f43f5e' })]
       });
     }
     if (kind === 'tank') {
-      return h({
+      return svg({
         tag: 'svg', viewBox: '0 0 46 46', width: '46', height: '46',
         children: [
-          h({ tag: 'polygon', points: '23,2 42,13 42,33 23,44 4,33 4,13', fill: '#7c3aed', stroke: '#ddd6fe', 'stroke-width': '2' }),
-          h({ tag: 'circle', cx: '23', cy: '23', r: '8', fill: '#f43f5e' })
+          svg({ tag: 'polygon', points: '23,2 42,13 42,33 23,44 4,33 4,13', fill: '#7c3aed', stroke: '#ddd6fe', 'stroke-width': '2' }),
+          svg({ tag: 'circle', cx: '23', cy: '23', r: '8', fill: '#f43f5e' })
         ]
       });
     }
-    return h({
+    return svg({
       tag: 'svg', viewBox: '0 0 36 36', width: '36', height: '36',
       children: [
-        h({ tag: 'polygon', points: '18,2 34,18 18,34 2,18', fill: '#fb7185', stroke: '#ffe4e6', 'stroke-width': '1.5' })
+        svg({ tag: 'polygon', points: '18,2 34,18 18,34 2,18', fill: '#fb7185', stroke: '#ffe4e6', 'stroke-width': '1.5' })
       ]
     });
   }

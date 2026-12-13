@@ -1,16 +1,16 @@
-# mwoya.js v1.1.1
+# mwoya.js v2.0.0
 
 Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 **Design philosophy**: Not a declarative framework, and no reactive magic — no virtual DOM, no signals, no Proxies, no templates, and no compiler. You create real DOM nodes, update them explicitly when you want, and keep full control over execution order.
 
 - **10 public functions**: `mw.h`, `mw.svg`, `mw.render`, `mw.clear`, `mw.destroy`, `mw.data.get/set/clear`, `mw.use`, `mw.createInstance`
-- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly; explicit updates without hidden re-render cycles; `{ el }` component handles auto-unwrap in `children`
+- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly (`mw.h()` for HTML, `mw.svg()` for SVG); explicit updates without hidden re-render cycles; `{ el }` component handles auto-unwrap in `children`
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
-- **Secure by default**: No `innerHTML`, blocks unsafe tags, inline `on*` attributes, `srcdoc`, and unsafe URL schemes (including `srcset` control-char obfuscation and strict raster-image `data:` whitelist)
+- **Secure by default**: No `innerHTML`, blocks unsafe tags, inline `on*` attributes, `srcdoc`, and unsafe URL schemes (`javascript:`, `vbscript:`, non-image `data:`)
 - **Fast keyed lists**: Longest Increasing Subsequence (LIS) minimal DOM moves with `{ el, update }` reuse
-- **Tiny footprint**: `mwoya.min.js` is **6.52 KB gzipped** (17.68 KB minified)
-- **Optional explicit store**: `plugins/mwoya.store.js` (**2.48 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
+- **Tiny footprint**: `mwoya.min.js` is **5.96 KB gzipped** (16.36 KB minified)
+- **Optional explicit store**: `plugins/mwoya.store.js` (**2.49 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
 - **TypeScript & AI-ready**: Full CJS + ESM `.d.ts`/`.d.mts` definitions and `llms.txt` quick reference included
 
 ## CDN (Zero Build)
@@ -18,17 +18,17 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 ### Classic `<script>` (jsDelivr — GitHub tag)
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/mwoya.min.js"></script>
 <!-- Optional store plugin -->
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/plugins/mwoya.store.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/plugins/mwoya.store.min.js"></script>
 ```
 
 ### Native ES Modules (`<script type="module">`)
 
 ```html
 <script type="module">
-  import mw, { h, render } from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/mwoya.min.mjs';
-  import mwoyaStore from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/plugins/mwoya.store.min.mjs';
+  import mw, { h, render } from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/mwoya.min.mjs';
+  import mwoyaStore from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/plugins/mwoya.store.min.mjs';
 
   mw.use({ plugin: mwoyaStore });
 </script>
@@ -37,16 +37,16 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 ### npm / unpkg / jsDelivr (when published to npm)
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/mwoya.js@1.1.1/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mwoya.js@2.0.0/mwoya.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/mwoya.js@1.1.1/mwoya.min.js"></script>
+<script src="https://unpkg.com/mwoya.js@2.0.0/mwoya.min.js"></script>
 ```
 
 ## Quick Start (Pure Imperative, Zero Build)
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/mwoya.min.js"></script>
 <script>
   let count = 0;
 
@@ -73,8 +73,8 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/mwoya.min.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.1/plugins/mwoya.store.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/plugins/mwoya.store.min.js"></script>
 <script>
   mw.use({ plugin: mwoyaStore });
   const store = mw.store.create({ initial: { count: 0 } });
@@ -124,14 +124,14 @@ mw.use({ plugin: mwoyaStore });
 
 | File | Raw | Gzip | Format |
 |---|---:|---:|---|
-| `mwoya.js` | 44.71 KB | 9.23 KB | Browser Global / CJS (source) |
-| `mwoya.min.js` | 17.68 KB | 6.52 KB | Browser Global / CJS (minified) |
-| `mwoya.mjs` | 45.11 KB | 9.42 KB | ES Module |
-| `mwoya.min.mjs` | 17.97 KB | 6.67 KB | ES Module (minified) |
-| `plugins/mwoya.store.js` | 18.66 KB | 3.71 KB | Browser Global / CJS (source) |
-| `plugins/mwoya.store.min.js` | 7.28 KB | 2.48 KB | Browser Global / CJS (minified) |
-| `plugins/mwoya.store.mjs` | 19.06 KB | 3.88 KB | ES Module |
-| `plugins/mwoya.store.min.mjs` | 7.44 KB | 2.56 KB | ES Module (minified) |
+| `mwoya.js` | 42.08 KB | 8.48 KB | Browser Global / CJS (source) |
+| `mwoya.min.js` | 16.36 KB | 5.96 KB | Browser Global / CJS (minified) |
+| `mwoya.mjs` | 42.47 KB | 8.67 KB | ES Module |
+| `mwoya.min.mjs` | 16.65 KB | 6.10 KB | ES Module (minified) |
+| `plugins/mwoya.store.js` | 18.71 KB | 3.72 KB | Browser Global / CJS (source) |
+| `plugins/mwoya.store.min.js` | 7.30 KB | 2.49 KB | Browser Global / CJS (minified) |
+| `plugins/mwoya.store.mjs` | 19.11 KB | 3.89 KB | ES Module |
+| `plugins/mwoya.store.min.mjs` | 7.46 KB | 2.57 KB | ES Module (minified) |
 
 Regenerate artifacts, print SRI (`sha384`) hashes, and run all tests & type checks:
 
@@ -167,8 +167,8 @@ mwoya.js/
 
 | Function | Purpose |
 |---|---|
-| `mw.h(spec)` | Create an HTML element (auto-namespaces unambiguous SVG tags; auto-unwraps `{ el }` component handles and `DocumentFragment` in `children`) |
-| `mw.svg(spec)` | Create an SVG-namespace element explicitly |
+| `mw.h(spec)` | Create an HTML element (auto-unwraps `{ el }` component handles and `DocumentFragment` in `children`) |
+| `mw.svg(spec)` | Create an SVG-namespace element (`svg`, `path`, `circle`, `title`, etc.) |
 | `mw.render(opt)` | Patch `target` in place or render a (keyed/unkeyed) `items` list |
 | `mw.clear({ target })` | Run cleanups on managed descendants and empty `target` |
 | `mw.destroy({ target })` | Run cleanups on `target` + descendants and remove `target` |

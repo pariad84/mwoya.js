@@ -1,10 +1,10 @@
-/*! mwoya.store.js v1.1.1 | MIT License | https://github.com/pariad84/mwoya.js */
+/*! mwoya.store.js v2.0.0 | MIT License | https://github.com/pariad84/mwoya.js */
 // Auto-generated ES module wrapper. Edit plugins/mwoya.store.js and run `npm run build`.
 const _mwoyaModule = { exports: {} };
 (function (module, exports) {
 /**
- * mwoya.store.js v1.1.1
- * Official zero-magic state store plugin for mwoya.js v1.1.1.
+ * mwoya.store.js v2.0.0
+ * Official zero-magic state store plugin for mwoya.js v2.0.0.
  *
  * Features:
  * - Microtask batching (multiple synchronous `set()` calls flush once)
@@ -21,7 +21,7 @@ const _mwoyaModule = { exports: {} };
 (function (global) {
     'use strict';
 
-    const VERSION = '1.1.1';
+    const VERSION = '2.0.0';
     const hasOwn = Object.prototype.hasOwnProperty;
     const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object' && module.exports !== null;
 

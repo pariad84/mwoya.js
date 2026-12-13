@@ -17,7 +17,7 @@ const btn: HTMLButtonElement = mw.h({
   event: { click: (e: MouseEvent) => { void e.clientX; } }
 });
 
-const circle: SVGCircleElement = mw.h({ tag: 'circle', cx: '10', cy: '10', r: '5' });
+const circle: SVGCircleElement = mw.svg({ tag: 'circle', cx: '10', cy: '10', r: '5' });
 const anim: SVGAnimateElement = mw.svg({ tag: 'animate', attributeName: 'opacity' });
 
 const store = mw.store.create({ initial: { count: 0 } });

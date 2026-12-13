@@ -1,12 +1,12 @@
-# mwoya.js v1.1.1 — LLM / Developer Quick Reference
+# mwoya.js v2.0.0 — LLM / Developer Quick Reference
 
-Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~6.3 KB gzipped minified / ~8.9 KB unminified).
+Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~5.96 KB gzipped minified / ~8.48 KB unminified).
 Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.exports` in CommonJS), `mwoya.mjs` / `mwoya.min.mjs` (ES Modules with default + named exports).
 
 ## 1. Public API (10 functions + `mw.version`)
 
-- `mw.h(spec)` — Create an HTML element. Automatically uses the SVG namespace (with canonical camelCase) for unambiguous SVG tags: `svg`, `path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `ellipse`, `g`, `defs`, `symbol`, `use`, `text`, `image`, `clipPath`, `mask`, `pattern`, `marker`, `linearGradient`, `radialGradient`, `stop`, `textPath`, `tspan`, `foreignObject`, `desc`, `metadata`, `filter`, and common filters (`feGaussianBlur`, `feDropShadow`, `feOffset`, `feBlend`, `feColorMatrix`, `feComposite`, `feFlood`, `feMerge`, `feMergeNode`, `feMorphology`, `feTurbulence`, `feDisplacementMap`).
-- `mw.svg(spec)` — Create an SVG-namespace element explicitly. Use for tags that collide with HTML (`a`, `title`, `style`) or any SVG tags not listed above (`feComponentTransfer`, `feFuncR/G/B/A`, `feImage`, `animate`, `animateTransform`, `set`, etc.).
+- `mw.h(spec)` — Create an HTML element (`document.createElement`). Always use `mw.svg()` for SVG elements.
+- `mw.svg(spec)` — Create an SVG-namespace element (`document.createElementNS`) for all SVG tags (`svg`, `path`, `circle`, `defs`, `linearGradient`, `title`, `animate`, etc. — pass exact SVG camelCase for tags like `linearGradient`, `clipPath`, `foreignObject`).
 - `mw.render(opt)` — Update an existing `target` element (`{ target, ...props }`) OR render a list (`{ target, items, key?, create, empty? }`).
 - `mw.clear({ target })` — Run cleanups on all managed descendants and empty `target` (keeps `target`).
 - `mw.destroy({ target })` — Run cleanups on `target` and all managed descendants, then remove `target` from the DOM.
@@ -31,7 +31,7 @@ Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.expo
 - Boolean & enumerated attributes:
   - Standard boolean attrs (`disabled`, `readonly`, `required`, `open`, `autofocus`, etc.): coerced by truthiness (`0`/`''`/`false` omits or removes).
   - `hidden`: `hidden: 'until-found'` preserves the string value; `false`/`0`/`''` removes; `true` sets `""`.
-  - Enumerated boolean attrs (`draggable`, `spellcheck`, `contenteditable`, `aria-*`): booleans serialize to `"true"` / `"false"`; `translate` serializes to `"yes"` / `"no"`.
+  - Enumerated boolean attrs (`draggable`, `spellcheck`, `contenteditable`, `aria-*`): booleans serialize to `"true"` / `"false"`. For `translate`, pass `"yes"` or `"no"` strings directly.
   - `data-*` attributes: unlike `aria-*`, boolean values follow standard boolean-attribute behavior (`true` -> `""`, `false` -> omitted/removed). Pass `"true"`/`"false"` strings if you need literal string values.
 
 ## 3. Recommended Patterns (Write Clean Code on First Try)
@@ -121,7 +121,7 @@ function Panel(store) {
 7. **Updating `<a target>`**: Because `target` is the destination DOM node in `mw.render({ target, ... })`, set `<a target="_blank">` at creation with `mw.h()` or via `linkEl.setAttribute('target', '_blank')`.
 8. **Non-bubbling events in `delegate`**: For `focus`, `blur`, or `scroll`, pass `{ handler: fn, options: { capture: true } }`.
 9. **Never use raw `el.remove()` on managed nodes**: Always use `mw.destroy({ target: el })` so `ref` cleanups and listeners are torn down.
-10. **Built-in XSS guardrails**: No `innerHTML` API exists. `script`/`base`/`meta`/`object`/`embed`, **all attributes matching `/^on[a-z]/i`** (`on` + ASCII letter, blocked conservatively even for non-standard names), `srcdoc`, and `javascript:`/`vbscript:` and all non-image `data:` URLs (only `data:image/png|jpeg|gif|webp|avif` are allowed) (including `poster`, `srcset`, and SVG `animate`/`set` `to`/`from`/`values`) are blocked automatically. Do not pass untrusted external JSON directly as element specs (`iframe`, `style`, and `link` remain allowed for trusted app code).
+10. **Built-in XSS guardrails**: No `innerHTML` API exists. `script`/`base`/`meta`/`object`/`embed`, **all attributes matching `/^on[a-z]/i`** (`on` + ASCII letter, blocked conservatively even for non-standard names), `srcdoc`, and `javascript:`/`vbscript:` and non-image `data:` URLs (only `data:image/png|jpeg|gif|webp|avif` are allowed) in URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`, `data`, `poster`) are blocked automatically. Do not pass untrusted external JSON directly as element specs (`iframe`, `style`, and `link` remain allowed for trusted app code).
 11. **`ref` runs before DOM connection**: Inside `mw.h()`, `ref(el)` runs while `el.isConnected === false`. Defer `el.focus()`, layout measurement (`getBoundingClientRect`), or third-party chart mounting with `requestAnimationFrame(() => ...)` or `queueMicrotask(() => ...)`.
 12. **Keyed `create` must return `{ el, update }` to reuse nodes**: Returning a bare DOM `Node` from `create` in keyed `render()` replaces the node on every update instead of reusing it.
 13. **`mw.data.get()` includes `disabled` controls**: Unlike native `FormData`, disabled inputs/selects inside `target` are still collected.
@@ -131,7 +131,7 @@ function Panel(store) {
 
 ## 5. Official Plugin: `mwoya.store.js` (Optional Zero-Magic Store)
 
-Separate file (`plugins/mwoya.store.js` + `plugins/mwoya.store.d.ts`, ~3.1 KB gzipped unminified). Register via `mw.use({ plugin: mwoyaStore })` to add `mw.store`.
+Separate file (`plugins/mwoya.store.js` + `plugins/mwoya.store.d.ts`, ~2.49 KB gzipped minified / ~3.72 KB unminified). Register via `mw.use({ plugin: mwoyaStore })` to add `mw.store`.
 
 - `const store = mw.store.create({ initial, maxReentrancy? })` — Creates a store with an initial snapshot. Re-entrant `set()` calls inside listeners are supported and guarded by a default max depth of `100` (configurable via `maxReentrancy`; avoid `Infinity` unless intentional, as it disables the infinite-loop guard).
 - `store.get()` — Returns current state.

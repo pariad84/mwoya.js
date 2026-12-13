@@ -17,7 +17,6 @@ export type {
   MwRefCleanup,
   MwRefCallback,
   MwBaseProps,
-  MwAutoSvgTag,
   MwHtmlSpec,
   MwSvgSpec,
   MwGenericSpec,

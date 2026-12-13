@@ -26,7 +26,7 @@ describe('mwoya.js core', () => {
         'data-id': '42',
         'aria-expanded': false,
         draggable: true,
-        translate: false,
+        translate: 'no',
         text: 'Hello ',
         children: [inst.h({ tag: 'strong', text: 'world' }), null, false, true, 123]
       });
@@ -44,14 +44,14 @@ describe('mwoya.js core', () => {
       assert.equal(el.textContent, 'Hello world123');
     });
 
-    it('auto-namespaces unambiguous SVG tags with canonical camelCase and supports explicit mw.svg()', () => {
-      const svg = inst.h({
+    it('creates SVG elements explicitly with mw.svg() and keeps mw.h() HTML-only', () => {
+      const svg = inst.svg({
         tag: 'svg',
         viewBox: '0 0 100 100',
         children: [
-          inst.h({ tag: 'defs', children: inst.h({ tag: 'lineargradient', id: 'g1' }) }),
+          inst.svg({ tag: 'defs', children: inst.svg({ tag: 'linearGradient', id: 'g1' }) }),
           inst.svg({ tag: 'title', text: 'Icon' }),
-          inst.h({ tag: 'circle', cx: '50', cy: '50', r: '40' })
+          inst.svg({ tag: 'circle', cx: '50', cy: '50', r: '40' })
         ]
       });
 
@@ -62,6 +62,9 @@ describe('mwoya.js core', () => {
       assert.equal(grad.tagName, 'linearGradient');
       assert.equal(svg.querySelector('title').namespaceURI, SVG_NS);
       assert.equal(svg.querySelector('circle').namespaceURI, SVG_NS);
+
+      const htmlSvg = inst.h({ tag: 'svg' });
+      assert.notEqual(htmlSvg.namespaceURI, SVG_NS);
     });
 
     it('handles boolean attrs, hidden until-found, and DOM_PROPS cleanly', () => {
@@ -106,12 +109,6 @@ describe('mwoya.js core', () => {
 
         const safeImg = inst.h({ tag: 'img', src: 'data:image/png;base64,iVBORw0KGgo=' });
         assert.equal(safeImg.getAttribute('src'), 'data:image/png;base64,iVBORw0KGgo=');
-
-        const badSrcset = inst.h({ tag: 'img', srcset: 'https://a.test/1.png 1x, javascript:evil() 2x' });
-        assert.equal(badSrcset.hasAttribute('srcset'), false);
-
-        const badAnim = inst.svg({ tag: 'animate', attributeName: 'href', values: 'https://ok.test;javascript:alert(1)' });
-        assert.equal(badAnim.hasAttribute('values'), false);
 
         assert.ok(warnings.length >= 6);
       } finally {
@@ -277,15 +274,12 @@ describe('mwoya.js core', () => {
   });
 
   describe('delegate, ref cleanup, and plugin ctx.addCleanup', () => {
-    it('supports delegated events including once option and removal', () => {
+    it('supports delegated events and removal', () => {
       const clicks = [];
       const list = inst.h({
         tag: 'ul',
         delegate: {
-          'click .item': {
-            handler: (_e, matched) => clicks.push(matched.dataset.id),
-            options: { once: true }
-          }
+          'click .item': (_e, matched) => clicks.push(matched.dataset.id)
         },
         children: [
           inst.h({ tag: 'li', class: 'item', 'data-id': '1', children: inst.h({ tag: 'span', text: 'One' }) }),
@@ -295,7 +289,11 @@ describe('mwoya.js core', () => {
 
       list.querySelector('span').dispatchEvent(new MouseEvent('click', { bubbles: true }));
       list.querySelector('[data-id="2"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      assert.deepEqual(clicks, ['1']);
+      assert.deepEqual(clicks, ['1', '2']);
+
+      inst.render({ target: list, delegate: { 'click .item': null } });
+      list.querySelector('span').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      assert.deepEqual(clicks, ['1', '2']);
     });
 
     it('lets plugins register independent cleanups via ctx.addCleanup without colliding with ref', () => {
@@ -448,22 +446,6 @@ describe('mwoya.js core', () => {
     console.warn = () => { warns++; };
     try {
       inst.svg({ tag: 'svg', children: [svgFrag] });
-      assert.equal(warns, 1);
-    } finally {
-      console.warn = origWarn;
-    }
-  });
-
-  it('blocks control-character obfuscated javascript: URLs inside srcset', () => {
-    const origWarn = console.warn;
-    let warns = 0;
-    console.warn = () => { warns++; };
-    try {
-      const img = inst.h({
-        tag: 'img',
-        srcset: 'https://example.com/ok.png 1x, j\tava\nscript:alert(1) 2x'
-      });
-      assert.equal(img.getAttribute('srcset'), null);
       assert.equal(warns, 1);
     } finally {
       console.warn = origWarn;

@@ -1,5 +1,5 @@
 /**
- * TypeScript definitions for mwoya.js v1.1.1
+ * TypeScript definitions for mwoya.js v2.0.0
  * Zero-dependency, zero-build Vanilla JS UI core (single-object API).
  *
  * File must keep the `.d.ts` extension (`mwoya.d.ts`).
@@ -148,8 +148,8 @@ declare namespace mw {
     draggable?: boolean | 'true' | 'false';
     spellcheck?: boolean | 'true' | 'false';
     contenteditable?: boolean | 'true' | 'false' | 'plaintext-only';
-    /** Serializes booleans to `"yes"` / `"no"`. */
-    translate?: boolean | 'yes' | 'no';
+    /** Standard HTML translate attribute (`"yes"` or `"no"`). */
+    translate?: 'yes' | 'no' | '';
     /** Standard boolean attributes (coerced by truthiness). */
     disabled?: boolean;
     readonly?: boolean;
@@ -173,48 +173,6 @@ declare namespace mw {
      */
     [attr: string]: unknown;
   }
-
-  /** Unambiguous SVG tags automatically created in the SVG namespace by `mw.h()`. */
-  export type MwAutoSvgTag =
-    | 'svg'
-    | 'path'
-    | 'circle'
-    | 'rect'
-    | 'line'
-    | 'polyline'
-    | 'polygon'
-    | 'ellipse'
-    | 'g'
-    | 'defs'
-    | 'symbol'
-    | 'use'
-    | 'text'
-    | 'image'
-    | 'clipPath'
-    | 'mask'
-    | 'pattern'
-    | 'marker'
-    | 'linearGradient'
-    | 'radialGradient'
-    | 'stop'
-    | 'textPath'
-    | 'tspan'
-    | 'foreignObject'
-    | 'desc'
-    | 'metadata'
-    | 'filter'
-    | 'feGaussianBlur'
-    | 'feDropShadow'
-    | 'feOffset'
-    | 'feBlend'
-    | 'feColorMatrix'
-    | 'feComposite'
-    | 'feFlood'
-    | 'feMerge'
-    | 'feMergeNode'
-    | 'feMorphology'
-    | 'feTurbulence'
-    | 'feDisplacementMap';
 
   export type MwHtmlSpec<K extends keyof HTMLElementTagNameMap> = MwBaseProps<
     HTMLElementTagNameMap[K]
@@ -309,12 +267,11 @@ declare namespace mw {
   export interface MwInstance {
     readonly version: string;
 
-    /** Create an HTML element (or auto-namespaced SVG element for unambiguous SVG tags). */
-    h<K extends MwAutoSvgTag>(spec: MwSvgSpec<K>): SVGElementTagNameMap[K];
+    /** Create an HTML element. Use `mw.svg()` for SVG elements. */
     h<K extends keyof HTMLElementTagNameMap>(spec: MwHtmlSpec<K>): HTMLElementTagNameMap[K];
-    h(spec: MwGenericSpec): HTMLElement | SVGElement;
+    h(spec: MwGenericSpec): HTMLElement;
 
-    /** Explicitly create an SVG-namespace element (e.g. `a`, `title`, `style`, `animate`). */
+    /** Create an SVG-namespace element (`svg`, `path`, `circle`, `title`, etc.). */
     svg<K extends keyof SVGElementTagNameMap>(spec: MwSvgSpec<K>): SVGElementTagNameMap[K];
     svg(spec: MwGenericSpec): SVGElement;
 

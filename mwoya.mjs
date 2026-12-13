@@ -1,16 +1,16 @@
-/*! mwoya.js v1.1.1 | MIT License | https://github.com/pariad84/mwoya.js */
+/*! mwoya.js v2.0.0 | MIT License | https://github.com/pariad84/mwoya.js */
 // Auto-generated ES module wrapper. Edit mwoya.js and run `npm run build`.
 const _mwoyaModule = { exports: {} };
 (function (module, exports) {
 /**
- * mwoya.js v1.1.1 — Ultra-simple, zero-dependency Vanilla JS UI core
+ * mwoya.js v2.0.0 — Ultra-simple, zero-dependency Vanilla JS UI core
  * Flat API: mw.h, mw.svg, mw.render, mw.clear, mw.destroy + mw.data + mw.use()
  */
 
 ((global) => {
     'use strict';
 
-    const VERSION = '1.1.1';
+    const VERSION = '2.0.0';
     const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object' && module.exports !== null;
 
     if (!isCommonJS && global.mw && global.mw.version) {
@@ -50,21 +50,6 @@ const _mwoyaModule = { exports: {} };
 
     const ENUM_BOOL_ATTRS = Object.assign(Object.create(null), {
         draggable: 1, spellcheck: 1, contenteditable: 1
-    });
-
-    const SVG_ONLY_TAGS = Object.assign(Object.create(null), {
-        svg: 'svg', path: 'path', circle: 'circle', rect: 'rect', line: 'line',
-        polyline: 'polyline', polygon: 'polygon', ellipse: 'ellipse', g: 'g',
-        defs: 'defs', symbol: 'symbol', use: 'use', text: 'text', image: 'image',
-        clippath: 'clipPath', mask: 'mask', pattern: 'pattern', marker: 'marker',
-        lineargradient: 'linearGradient', radialgradient: 'radialGradient',
-        stop: 'stop', textpath: 'textPath', tspan: 'tspan',
-        foreignobject: 'foreignObject', desc: 'desc', metadata: 'metadata',
-        filter: 'filter', fegaussianblur: 'feGaussianBlur', fedropshadow: 'feDropShadow',
-        feoffset: 'feOffset', feblend: 'feBlend', fecolormatrix: 'feColorMatrix',
-        fecomposite: 'feComposite', feflood: 'feFlood', femerge: 'feMerge',
-        femergenode: 'feMergeNode', femorphology: 'feMorphology',
-        feturbulence: 'feTurbulence', fedisplacementmap: 'feDisplacementMap'
     });
 
     const RESERVED_KEYS = Object.assign(Object.create(null), {
@@ -254,10 +239,6 @@ const _mwoyaModule = { exports: {} };
             if (isUpdate) removeAttr(el, key, lowerKey);
             return;
         }
-        if (typeof value === 'boolean' && lowerKey === 'translate') {
-            el.setAttribute(key, value ? 'yes' : 'no');
-            return;
-        }
         if (typeof value === 'boolean' || BOOL_ATTRS[lowerKey]) {
             if (lowerKey === 'hidden' && typeof value === 'string' && value !== '') {
                 el.setAttribute(key, value);
@@ -270,16 +251,7 @@ const _mwoyaModule = { exports: {} };
             }
             return;
         }
-        const isSrcsetUrl = lowerKey === 'srcset'
-            && String(value).split(',').some((entry) => {
-                const rawUrl = entry.trim().split(/\s+/)[0] || '';
-                const cleanUrl = entry.replace(/[\u0000-\u001F\u007F]/g, '').trim().split(/ +/)[0] || '';
-                return isUnsafeUrl(rawUrl) || isUnsafeUrl(cleanUrl);
-            });
-        const isSvgAnimUrl = el.namespaceURI === SVG_NS
-            && (lowerKey === 'to' || lowerKey === 'from' || lowerKey === 'values')
-            && String(value).split(';').some((part) => isUnsafeUrl(part));
-        if ((URL_ATTRS[lowerKey] && isUnsafeUrl(value)) || isSrcsetUrl || isSvgAnimUrl) {
+        if (URL_ATTRS[lowerKey] && isUnsafeUrl(value)) {
             console.warn(`[mw] blocked unsafe URL in "${key}"`);
             if (isUpdate) removeAttr(el, key, lowerKey);
             return;
@@ -290,9 +262,6 @@ const _mwoyaModule = { exports: {} };
         }
         el.setAttribute(key, String(value));
     }
-
-    const IMPORTANT_RE = /\s*!important\s*$/i;
-    const CAMEL_TO_KEBAB_RE = /[A-Z]/g;
 
     function applyStyles(el, style, isUpdate) {
         if (style === null || style === false) {
@@ -316,14 +285,8 @@ const _mwoyaModule = { exports: {} };
                 }
                 continue;
             }
-            const strVal = String(value);
-            if (IMPORTANT_RE.test(strVal)) {
-                const propName = key.startsWith('--') || key.includes('-')
-                    ? key
-                    : key.replace(CAMEL_TO_KEBAB_RE, (m) => `-${m.toLowerCase()}`);
-                el.style.setProperty(propName, strVal.replace(IMPORTANT_RE, '').trim(), 'important');
-            } else if (key.includes('-')) {
-                el.style.setProperty(key, strVal);
+            if (key.includes('-')) {
+                el.style.setProperty(key, String(value));
             } else {
                 el.style[key] = value;
             }
@@ -719,21 +682,7 @@ const _mwoyaModule = { exports: {} };
                 const options = typeof spec === 'function' ? undefined : (spec && spec.options);
                 let listener = null;
                 if (typeof handler === 'function') {
-                    if (typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function') {
-                        const probe = document.createDocumentFragment();
-                        if (typeof probe.querySelector === 'function') {
-                            try {
-                                probe.querySelector(selector);
-                            } catch (err) {
-                                console.warn(`[mw] ignored invalid delegate selector "${selector}"`);
-                                continue;
-                            }
-                        }
-                    }
                     hasAdditions = true;
-                    const isOnce = Boolean(options && typeof options === 'object' && options.once);
-                    const nativeOptions = isOnce ? Object.assign({}, options, { once: false }) : options;
-                    const capture = typeof nativeOptions === 'boolean' ? nativeOptions : Boolean(nativeOptions && nativeOptions.capture);
                     listener = (e) => {
                         const origin = e && e.target;
                         const start = origin && typeof origin.closest === 'function'
@@ -743,16 +692,9 @@ const _mwoyaModule = { exports: {} };
                         if (!start) return;
                         const matched = start.closest(selector);
                         if (matched && (matched === el || (typeof el.contains === 'function' && el.contains(matched)))) {
-                            if (isOnce) {
-                                el.removeEventListener(type, listener, capture);
-                                const meta = metaMap.get(el);
-                                if (meta && meta.delegateOffs) meta.delegateOffs.delete(normKey);
-                            }
                             handler.call(matched, e, matched);
                         }
                     };
-                    entries.push([normKey, type, listener, nativeOptions]);
-                    continue;
                 }
                 entries.push([normKey, type, listener, options]);
             }
@@ -862,10 +804,9 @@ const _mwoyaModule = { exports: {} };
             if (BLOCKED_TAGS[lowerTag]) {
                 throw new Error(`[${apiName}] blocked unsafe tag "${trimmedTag}"`);
             }
-            const canonicalSvg = SVG_ONLY_TAGS[lowerTag];
-            const ns = forceSvg || canonicalSvg ? SVG_NS : null;
-            const tagName = ns ? (canonicalSvg || trimmedTag) : trimmedTag;
-            const el = ns ? document.createElementNS(ns, tagName) : document.createElement(tagName);
+            const el = forceSvg
+                ? document.createElementNS(SVG_NS, trimmedTag)
+                : document.createElement(trimmedTag);
             try {
                 applyProps(el, spec, false);
             } catch (err) {
