@@ -529,6 +529,8 @@ const _mwoyaModule = { exports: {} };
                     console.warn(`[mw] non-SVG element <${String(child.tagName || '').toLowerCase()}> appended to <${String(parentEl.tagName || '').toLowerCase()}> (use mw.svg() instead)`);
                 }
                 out.push(child);
+            } else if (isPlainObject(child) && isDomNode(child.el)) {
+                flattenChildren(child.el, parentEl, out);
             } else if (typeof child === 'string' || typeof child === 'number') {
                 out.push(document.createTextNode(String(child)));
             } else {

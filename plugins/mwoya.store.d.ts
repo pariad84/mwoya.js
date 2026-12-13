@@ -21,6 +21,13 @@ declare namespace mwoyaStore {
     immediate?: boolean;
     /** Custom equality comparator (defaults to `shallowEqual`). */
     equal?: (prev: T, next: T) => boolean;
+    /** When `true`, passes a fresh `AbortSignal` as the 4th callback argument and aborts previous in-flight work on re-trigger or unsubscribe. */
+    abortable?: boolean;
+  }
+
+  export interface DeriveOptions<T> {
+    /** Custom equality comparator for the selected slice (defaults to `shallowEqual`). */
+    equal?: (prev: T, next: T) => boolean;
   }
 
   export type Unsubscribe = () => void;
@@ -41,12 +48,24 @@ declare namespace mwoyaStore {
       fn: (next: S, prev: S | undefined) => void,
       options?: SubscribeOptions
     ): Unsubscribe;
+    /** Subscribes to a selected slice with an automatic `AbortSignal` for async cancellation. */
+    watch<T>(
+      selector: (state: S) => T,
+      fn: (next: T, prev: T | undefined, state: S, signal: AbortSignal) => void,
+      options: WatchOptions<T> & { abortable: true }
+    ): Unsubscribe;
     /** Subscribes to a selected slice; fires only when the slice changes (default: shallow equality). */
     watch<T>(
       selector: (state: S) => T,
       fn: (next: T, prev: T | undefined, state: S) => void,
       options?: WatchOptions<T>
     ): Unsubscribe;
+    /** Creates a 1-step memoized derived getter; recomputes only when `selector(state)` changes. */
+    derive<T, R>(
+      selector: (state: S) => T,
+      compute: (slice: T, state: S) => R,
+      options?: DeriveOptions<T>
+    ): () => R;
     /** Resets state to the initial snapshot and schedules a flush. */
     reset(): S;
     /** Clears all subscribers and cancels pending flushes. */

@@ -408,4 +408,24 @@ describe('mwoya.js core', () => {
       assert.equal(cleaned, 1);
     });
   });
+
+  it('auto-unwraps { el } component handles in children without affecting raw spec warnings', () => {
+    const inner = inst.h({ tag: 'span', text: 'viewer' });
+    const handle = { el: inner, focusRow: () => 42 };
+    const wrap = inst.h({ tag: 'div', children: [handle] });
+    assert.equal(wrap.childNodes.length, 1);
+    assert.equal(wrap.childNodes[0], inner);
+    assert.equal(handle.focusRow(), 42);
+
+    const origWarn = console.warn;
+    let warns = 0;
+    console.warn = () => { warns++; };
+    try {
+      const bad = inst.h({ tag: 'div', children: [{ tag: 'span' }] });
+      assert.equal(bad.childNodes.length, 0);
+      assert.equal(warns, 1);
+    } finally {
+      console.warn = origWarn;
+    }
+  });
 });

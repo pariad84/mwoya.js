@@ -193,6 +193,14 @@
         let reentryCount = 0;
         const listeners = new Set();
 
+        function abortEntry(entry) {
+            if (entry.controller) {
+                const ctrl = entry.controller;
+                entry.controller = null;
+                try { ctrl.abort(); } catch (_) {}
+            }
+        }
+
         function notifyAll(syncDrain) {
             while (pending && !destroyed) {
                 pending = false;
@@ -217,7 +225,14 @@
                                 if (!entry.equal(entry.prevSlice, nextSlice)) {
                                     const oldSlice = entry.prevSlice;
                                     entry.prevSlice = nextSlice;
-                                    entry.fn(nextSlice, oldSlice, nextState);
+                                    if (entry.abortable) {
+                                        abortEntry(entry);
+                                        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+                                        entry.controller = ctrl;
+                                        entry.fn(nextSlice, oldSlice, nextState, ctrl ? ctrl.signal : undefined);
+                                    } else {
+                                        entry.fn(nextSlice, oldSlice, nextState);
+                                    }
                                 }
                             } else {
                                 if (entry.skipState !== UNSET) {
@@ -334,18 +349,46 @@
                 }
                 if (destroyed) return () => {};
                 const equal = (options && typeof options.equal === 'function') ? options.equal : shallowEqual;
+                const abortable = Boolean(options && options.abortable);
                 const initialSlice = selector(state);
-                const entry = { fn, selector, equal, prevSlice: initialSlice };
+                const entry = { fn, selector, equal, prevSlice: initialSlice, abortable, controller: null };
                 listeners.add(entry);
                 if (options && options.immediate) {
                     try {
-                        fn(initialSlice, undefined, state);
+                        if (abortable) {
+                            const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+                            entry.controller = ctrl;
+                            fn(initialSlice, undefined, state, ctrl ? ctrl.signal : undefined);
+                        } else {
+                            fn(initialSlice, undefined, state);
+                        }
                     } catch (err) {
                         console.error('[mw.store] listener error:', err);
                     }
                 }
                 return () => {
+                    abortEntry(entry);
                     listeners.delete(entry);
+                };
+            },
+
+            derive(selector, compute, options) {
+                if (typeof selector !== 'function' || typeof compute !== 'function') {
+                    throw new Error('[mw.store] derive() requires selector and compute functions');
+                }
+                const equal = (options && typeof options.equal === 'function') ? options.equal : shallowEqual;
+                let initialized = false;
+                let prevSlice;
+                let cached;
+                return function getDerived() {
+                    const curState = state;
+                    const nextSlice = selector(curState);
+                    if (!initialized || !equal(prevSlice, nextSlice)) {
+                        prevSlice = nextSlice;
+                        cached = compute(nextSlice, curState);
+                        initialized = true;
+                    }
+                    return cached;
                 };
             },
 
@@ -361,6 +404,7 @@
                 destroyed = true;
                 pending = false;
                 reentryCount = 0;
+                listeners.forEach(abortEntry);
                 listeners.clear();
             },
 

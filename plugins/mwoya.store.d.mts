@@ -4,6 +4,7 @@ export type {
   CreateStoreOptions,
   SubscribeOptions,
   WatchOptions,
+  DeriveOptions,
   Unsubscribe,
   StorePatch,
   MwStore,

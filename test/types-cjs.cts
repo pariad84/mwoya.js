@@ -40,4 +40,16 @@ mw.render({
 
 void circle;
 void anim;
+const handle = { el: btn, focus: () => btn.focus() };
+mw.h({ tag: 'div', children: [handle] });
+
+const getDoubled: () => number = store.derive((s) => s.count, (c) => c * 2);
+const unsubAbort: () => void = store.watch(
+  (s) => s.count,
+  (next: number, _prev, _state, signal: AbortSignal) => { void next; void signal.aborted; },
+  { abortable: true }
+);
+
 void unsub;
+void getDoubled;
+void unsubAbort;

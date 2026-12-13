@@ -1,6 +1,7 @@
 import mw = require('./mwoya.js');
 
 export type {
+  MwComponentHandle,
   MwChild,
   MwClassValue,
   MwUnitlessCssProp,

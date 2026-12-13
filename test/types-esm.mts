@@ -24,4 +24,11 @@ mw.store.create({ initial: { ok: true } });
 
 void values;
 void s;
+const panel = { el: div, reset: () => {} };
+h({ tag: 'section', children: [panel] });
+const derived: () => number = s.derive((st) => st.count, (c) => c + 1);
+const unsubSig = s.watch((st) => st.count, (_n, _p, _st, sig: AbortSignal) => { void sig.aborted; }, { abortable: true });
+
 void eq;
+void derived;
+void unsubSig;

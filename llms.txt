@@ -23,7 +23,7 @@ Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.expo
 - `classToggle`: `Record<string, boolean>` (toggles space-separated classes without wiping existing ones).
 - `style`: `Record<string, string|number|null|false> | string | null | false` (supports `--css-vars` via `setProperty`). **No automatic `px` suffix**: always pass units for lengths (e.g., `width: '100px'`, `padding: '12px'`), and use numbers only for unitless CSS properties (`opacity`, `zIndex`, `flex`, etc.).
 - `text`: Sets `textContent` (safe, no HTML parsing). When combined with `children`, `text` is prepended as a text node.
-- `children`: `Node | string | number | boolean | null | undefined | Array` (nested arrays flattened; booleans/null skipped).
+- `children`: `Node | { el: Node } | string | number | boolean | null | undefined | Array` (nested arrays flattened; `{ el }` component handles auto-unwrapped; booleans/null skipped).
 - `value`: Sets `.value` (safe for `input[type="file"]` clearing).
 - `event`: `{ [type]: fn | { handler, options } } | null | false`.
 - `delegate`: `{ ['event selector']: (e, matchedEl) => void | { handler, options } } | null | false`.
@@ -138,7 +138,8 @@ Separate file (`plugins/mwoya.store.js` + `plugins/mwoya.store.d.ts`, ~3.1 KB gz
 - `store.set(patchOrUpdater)` — Shallow-merges plain objects or runs `(prev) => next`, batching multiple synchronous calls into one microtask flush. Plain-object patches whose keys are all `Object.is`-equal to current values are skipped; updater functions returning a new object reference always notify (even with identical field values). Never mutate state in place (e.g. `store.get().list.push(...)` is not detected — always return a new array/object).
 - `store.flush()` — Flushes pending notifications synchronously (useful for tests or layout reads).
 - `store.subscribe(fn, { immediate? })` — Calls `fn(next, prev)` on state changes; returns `unsubscribe()`. Inside listeners, prefer the passed `next`/`nextSlice` argument over `store.get()` in case a sibling listener triggers a re-entrant `set()`.
-- `store.watch(selector, fn, { immediate?, equal? })` — Calls `fn(nextSlice, prevSlice, state)` only when `selector(state)` changes (default: `shallowEqual`); returns `unsubscribe()`.
+- `store.watch(selector, fn, { immediate?, equal?, abortable? })` — Calls `fn(nextSlice, prevSlice, state)` only when `selector(state)` changes (default: `shallowEqual`); returns `unsubscribe()`. Pass `abortable: true` to receive a 4th `AbortSignal` argument that automatically aborts on re-trigger, `unsubscribe()`, or `store.destroy()`.
+- `store.derive(selector, compute, { equal? })` — Returns a 1-step memoized getter `() => R` that recomputes `compute(slice, state)` only when `selector(state)` changes (default: `shallowEqual`).
 - `store.reset()` / `store.destroy()` / `store.listenerCount()` — Reset to initial snapshot, clear all listeners, or inspect subscriber count.
 
 ```js

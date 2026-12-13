@@ -10,8 +10,13 @@
  */
 
 declare namespace mw {
+  export interface MwComponentHandle<E extends Node = Node> {
+    readonly el: E;
+  }
+
   export type MwChild =
     | Node
+    | MwComponentHandle
     | string
     | number
     | boolean

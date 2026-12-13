@@ -152,4 +152,54 @@ describe('mwoya.store.js plugin', () => {
     store.destroy();
     assert.equal(store.listenerCount(), 0);
   });
+
+  it('memoizes derived values via store.derive()', () => {
+    const store = inst.store.create({ initial: { items: [1, 2, 3], unrelated: 0 } });
+    let runs = 0;
+    const getSum = store.derive(
+      (s) => s.items,
+      (items) => {
+        runs++;
+        return items.reduce((a, b) => a + b, 0);
+      }
+    );
+
+    assert.equal(getSum(), 6);
+    assert.equal(getSum(), 6);
+    assert.equal(runs, 1);
+
+    store.set({ unrelated: 1 });
+    assert.equal(getSum(), 6);
+    assert.equal(runs, 1);
+
+    store.set({ items: [1, 2, 3, 4] });
+    assert.equal(getSum(), 10);
+    assert.equal(runs, 2);
+    store.destroy();
+  });
+
+  it('aborts previous async work when watch({ abortable: true }) re-triggers or unsubscribes', () => {
+    const store = inst.store.create({ initial: { q: 'a' } });
+    const signals = [];
+    const unsub = store.watch(
+      (s) => s.q,
+      (_q, _prev, _state, signal) => {
+        signals.push(signal);
+      },
+      { immediate: true, abortable: true }
+    );
+
+    assert.equal(signals.length, 1);
+    assert.equal(signals[0].aborted, false);
+
+    store.set({ q: 'ab' });
+    store.flush();
+    assert.equal(signals.length, 2);
+    assert.equal(signals[0].aborted, true);
+    assert.equal(signals[1].aborted, false);
+
+    unsub();
+    assert.equal(signals[1].aborted, true);
+    store.destroy();
+  });
 });
