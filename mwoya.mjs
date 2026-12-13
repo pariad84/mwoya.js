@@ -87,7 +87,9 @@ const _mwoyaModule = { exports: {} };
     }
 
     function isDomNode(val) {
-        return typeof Node !== 'undefined' && val instanceof Node;
+        if (val === null || typeof val !== 'object') return false;
+        if (typeof Node !== 'undefined' && val instanceof Node) return true;
+        return typeof val.nodeType === 'number' && typeof val.nodeName === 'string';
     }
 
     function setOwnProp(obj, key, value) {
@@ -191,6 +193,7 @@ const _mwoyaModule = { exports: {} };
     }
 
     function applyClassToggle(el, map) {
+        if (typeof el.setAttribute !== 'function') return;
         if (!isPlainObject(map)) {
             console.warn('[mw] ignored unsupported "classToggle" value (expected object)');
             return;
@@ -231,10 +234,11 @@ const _mwoyaModule = { exports: {} };
         if (lowerKey === 'xlink:href' && typeof el.removeAttributeNS === 'function') {
             el.removeAttributeNS(XLINK_NS, 'href');
         }
-        el.removeAttribute(key);
+        if (typeof el.removeAttribute === 'function') el.removeAttribute(key);
     }
 
     function applyAttr(el, key, value, isUpdate) {
+        if (typeof el.setAttribute !== 'function') return;
         const lowerKey = key.toLowerCase();
         if (value === null || value === undefined) {
             if (isUpdate) removeAttr(el, key, lowerKey);
@@ -287,6 +291,9 @@ const _mwoyaModule = { exports: {} };
         el.setAttribute(key, String(value));
     }
 
+    const IMPORTANT_RE = /\s*!important\s*$/i;
+    const CAMEL_TO_KEBAB_RE = /[A-Z]/g;
+
     function applyStyles(el, style, isUpdate) {
         if (style === null || style === false) {
             if (isUpdate && el.removeAttribute) el.removeAttribute('style');
@@ -300,6 +307,7 @@ const _mwoyaModule = { exports: {} };
             console.warn('[mw] ignored unsupported "style" value (expected object, string, false, or null)');
             return;
         }
+        if (!el.style) return;
         for (const [key, value] of Object.entries(style)) {
             if (value === false || value === null || value === undefined) {
                 if (isUpdate) {
@@ -308,8 +316,17 @@ const _mwoyaModule = { exports: {} };
                 }
                 continue;
             }
-            if (key.includes('-')) el.style.setProperty(key, String(value));
-            else el.style[key] = value;
+            const strVal = String(value);
+            if (IMPORTANT_RE.test(strVal)) {
+                const propName = key.startsWith('--') || key.includes('-')
+                    ? key
+                    : key.replace(CAMEL_TO_KEBAB_RE, (m) => `-${m.toLowerCase()}`);
+                el.style.setProperty(propName, strVal.replace(IMPORTANT_RE, '').trim(), 'important');
+            } else if (key.includes('-')) {
+                el.style.setProperty(key, strVal);
+            } else {
+                el.style[key] = value;
+            }
         }
     }
 
@@ -765,7 +782,7 @@ const _mwoyaModule = { exports: {} };
                 } else {
                     const cls = normalizeClass(props.class);
                     if (cls) {
-                        el.setAttribute('class', cls);
+                        if (typeof el.setAttribute === 'function') el.setAttribute('class', cls);
                     } else if (el.hasAttribute && el.hasAttribute('class')) {
                         el.removeAttribute('class');
                     }
@@ -849,7 +866,12 @@ const _mwoyaModule = { exports: {} };
             const ns = forceSvg || canonicalSvg ? SVG_NS : null;
             const tagName = ns ? (canonicalSvg || trimmedTag) : trimmedTag;
             const el = ns ? document.createElementNS(ns, tagName) : document.createElement(tagName);
-            applyProps(el, spec, false);
+            try {
+                applyProps(el, spec, false);
+            } catch (err) {
+                cleanupSubtree(el);
+                throw err;
+            }
             return el;
         }
 

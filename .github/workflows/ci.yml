@@ -6,6 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -18,4 +25,21 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm run check
+
+      - name: Rebuild artifacts on main push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: npm run build
+
+      - name: Verify build, tests, and types
+        run: npm run check
+
+      - name: Auto-commit regenerated build artifacts
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if [ -n "$(git status --porcelain -- mwoya.min.js mwoya.mjs mwoya.min.mjs plugins/mwoya.store.min.js plugins/mwoya.store.mjs plugins/mwoya.store.min.mjs)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add mwoya.min.js mwoya.mjs mwoya.min.mjs plugins/mwoya.store.min.js plugins/mwoya.store.mjs plugins/mwoya.store.min.mjs
+            git commit -m "chore: rebuild distribution bundles [skip ci]"
+            git push origin HEAD:main
+          fi
