@@ -428,4 +428,45 @@ describe('mwoya.js core', () => {
       console.warn = origWarn;
     }
   });
+
+  it('flattens DocumentFragment children and warns if an HTML element is inside an SVG parent', () => {
+    const frag = document.createDocumentFragment();
+    const a = inst.h({ tag: 'span', text: 'a' });
+    const b = inst.h({ tag: 'span', text: 'b' });
+    frag.appendChild(a);
+    frag.appendChild(b);
+
+    const wrap = inst.h({ tag: 'div', children: [frag] });
+    assert.equal(wrap.childNodes.length, 2);
+    assert.equal(wrap.childNodes[0], a);
+    assert.equal(wrap.childNodes[1], b);
+
+    const svgFrag = document.createDocumentFragment();
+    svgFrag.appendChild(inst.h({ tag: 'div', text: 'oops' }));
+    const origWarn = console.warn;
+    let warns = 0;
+    console.warn = () => { warns++; };
+    try {
+      inst.svg({ tag: 'svg', children: [svgFrag] });
+      assert.equal(warns, 1);
+    } finally {
+      console.warn = origWarn;
+    }
+  });
+
+  it('blocks control-character obfuscated javascript: URLs inside srcset', () => {
+    const origWarn = console.warn;
+    let warns = 0;
+    console.warn = () => { warns++; };
+    try {
+      const img = inst.h({
+        tag: 'img',
+        srcset: 'https://example.com/ok.png 1x, j\tava\nscript:alert(1) 2x'
+      });
+      assert.equal(img.getAttribute('srcset'), null);
+      assert.equal(warns, 1);
+    } finally {
+      console.warn = origWarn;
+    }
+  });
 });

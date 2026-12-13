@@ -1,5 +1,5 @@
 /**
- * TypeScript definitions for mwoya.js v1.0.0
+ * TypeScript definitions for mwoya.js v1.1.0
  * Zero-dependency, zero-build Vanilla JS UI core (single-object API).
  *
  * File must keep the `.d.ts` extension (`mwoya.d.ts`).
@@ -237,7 +237,7 @@ declare namespace mw {
     update: (item: T, index: number) => void;
   }
 
-  export type MwNullableTarget<E extends Element = Element> = E | null | undefined | false;
+  export type MwNullableTarget<E extends Node = Element> = E | null | undefined | false;
 
   export interface MwRenderPatchOptions<E extends Element = Element> extends MwBaseProps<E> {
     target: MwNullableTarget<E>;

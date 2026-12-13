@@ -202,4 +202,81 @@ describe('mwoya.store.js plugin', () => {
     assert.equal(signals[1].aborted, true);
     store.destroy();
   });
+
+  it('notifies mid-batch immediate subscriber when state reverts A -> B -> A before flush', () => {
+    const store = inst.store.create({ initial: { v: 'A' } });
+    const seen = [];
+
+    store.set({ v: 'B' });
+    store.subscribe((next, prev) => {
+      seen.push([next.v, prev ? prev.v : undefined]);
+    }, { immediate: true });
+    store.set({ v: 'A' });
+    store.flush();
+
+    assert.deepEqual(seen, [['B', undefined], ['A', 'B']]);
+    store.destroy();
+  });
+
+  it('deep-clones TypedArray, DataView, ArrayBuffer, and Node Buffer for reset() equality', () => {
+    const ab = new ArrayBuffer(4);
+    new Uint8Array(ab).set([1, 2, 3, 4]);
+    const u8 = new Uint8Array([10, 20, 30]);
+    const buf = Buffer.from([7, 8, 9]);
+    const store = inst.store.create({ initial: { ab, u8, buf } });
+
+    // Mutate external references after store creation; snapshot must stay intact
+    new Uint8Array(ab)[0] = 99;
+    u8[0] = 99;
+    buf[0] = 99;
+
+    const next = store.reset();
+    assert.deepEqual(Array.from(new Uint8Array(next.ab)), [1, 2, 3, 4]);
+    assert.deepEqual(Array.from(next.u8), [10, 20, 30]);
+    assert.ok(Buffer.isBuffer(next.buf));
+    assert.deepEqual(Array.from(next.buf), [7, 8, 9]);
+
+    // Second reset with identical binary contents should be a no-op
+    let calls = 0;
+    store.subscribe(() => { calls++; });
+    store.reset();
+    store.flush();
+    assert.equal(calls, 0);
+    store.destroy();
+  });
+
+  it('does not poison derive() cache when compute throws and guards abort-triggered unsubscribe', () => {
+    const store = inst.store.create({ initial: { n: 1 } });
+    let shouldThrow = true;
+    const getVal = store.derive(
+      (s) => s.n,
+      (n) => {
+        if (shouldThrow) throw new Error('boom');
+        return n * 10;
+      }
+    );
+
+    assert.throws(() => getVal(), /boom/);
+    shouldThrow = false;
+    assert.equal(getVal(), 10);
+
+    let retriggeredAfterUnsub = false;
+    let unsub;
+    unsub = store.watch(
+      (s) => s.n,
+      (n, _prev, _state, signal) => {
+        if (n === 1) {
+          signal.addEventListener('abort', () => { unsub(); });
+        } else {
+          retriggeredAfterUnsub = true;
+        }
+      },
+      { immediate: true, abortable: true }
+    );
+
+    store.set({ n: 2 });
+    store.flush();
+    assert.equal(retriggeredAfterUnsub, false);
+    store.destroy();
+  });
 });

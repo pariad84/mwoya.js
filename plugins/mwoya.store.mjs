@@ -1,15 +1,16 @@
-/*! mwoya.store.js v1.0.0 | MIT License | https://github.com/pariad84/mwoya.js */
+/*! mwoya.store.js v1.1.0 | MIT License | https://github.com/pariad84/mwoya.js */
 // Auto-generated ES module wrapper. Edit plugins/mwoya.store.js and run `npm run build`.
 const _mwoyaModule = { exports: {} };
 (function (module, exports) {
 /**
- * mwoya.store.js v1.0.0
- * Official zero-magic state store plugin for mwoya.js v1.0.0.
+ * mwoya.store.js v1.1.0
+ * Official zero-magic state store plugin for mwoya.js v1.1.0.
  *
  * Features:
  * - Microtask batching (multiple synchronous `set()` calls flush once)
  * - Re-entrancy safe (calling `set()` inside listeners flushes in the next microtask)
- * - Selective slice subscriptions via `watch(selector, fn)` with shallow equality
+ * - Selective slice subscriptions via `watch(selector, fn, { abortable? })` with shallow equality
+ * - Pull-based 1-step memoized getters via `derive(selector, compute)`
  * - Direct `ref` cleanup integration (`ref: (el) => store.watch(...)`)
  * - Zero Proxy/Signal magic, zero dependencies
  *
@@ -20,7 +21,7 @@ const _mwoyaModule = { exports: {} };
 (function (global) {
     'use strict';
 
-    const VERSION = '1.0.0';
+    const VERSION = '1.1.0';
     const hasOwn = Object.prototype.hasOwnProperty;
     const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object' && module.exports !== null;
 
@@ -75,9 +76,11 @@ const _mwoyaModule = { exports: {} };
         }
         if (ArrayBuffer.isView(v)) {
             const bufCopy = v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength);
-            const copy = v instanceof DataView
-                ? new DataView(bufCopy)
-                : new v.constructor(bufCopy);
+            const copy = (typeof Buffer !== 'undefined' && typeof Buffer.isBuffer === 'function' && Buffer.isBuffer(v))
+                ? Buffer.from(bufCopy)
+                : (v instanceof DataView
+                    ? new DataView(bufCopy)
+                    : new v.constructor(bufCopy));
             map.set(v, copy);
             return copy;
         }

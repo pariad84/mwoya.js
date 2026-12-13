@@ -1,12 +1,12 @@
 /**
- * mwoya.js v1.0.0 — Ultra-simple, zero-dependency Vanilla JS UI core
+ * mwoya.js v1.1.0 — Ultra-simple, zero-dependency Vanilla JS UI core
  * Flat API: mw.h, mw.svg, mw.render, mw.clear, mw.destroy + mw.data + mw.use()
  */
 
 ((global) => {
     'use strict';
 
-    const VERSION = '1.0.0';
+    const VERSION = '1.1.0';
     const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object' && module.exports !== null;
 
     if (!isCommonJS && global.mw && global.mw.version) {

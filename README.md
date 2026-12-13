@@ -1,16 +1,16 @@
-# mwoya.js v1.0.0
+# mwoya.js v1.1.0
 
 Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 **Design philosophy**: Not a declarative framework, and no reactive magic — no virtual DOM, no signals, no Proxies, no templates, and no compiler. You create real DOM nodes, update them explicitly when you want, and keep full control over execution order.
 
 - **10 public functions**: `mw.h`, `mw.svg`, `mw.render`, `mw.clear`, `mw.destroy`, `mw.data.get/set/clear`, `mw.use`, `mw.createInstance`
-- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly; explicit updates without hidden re-render cycles
+- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly; explicit updates without hidden re-render cycles; `{ el }` component handles auto-unwrap in `children`
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
-- **Secure by default**: No `innerHTML`, blocks unsafe tags, inline `on*` attributes, `srcdoc`, and unsafe URL schemes (with strict raster-image `data:` whitelist)
+- **Secure by default**: No `innerHTML`, blocks unsafe tags, inline `on*` attributes, `srcdoc`, and unsafe URL schemes (including `srcset` control-char obfuscation and strict raster-image `data:` whitelist)
 - **Fast keyed lists**: Longest Increasing Subsequence (LIS) minimal DOM moves with `{ el, update }` reuse
-- **Tiny footprint**: `mwoya.min.js` is **6.45 KB gzipped** (17.46 KB minified)
-- **Optional explicit store**: `plugins/mwoya.store.js` (**2.11 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn)` with shallow equality, and direct `ref` cleanup integration
+- **Tiny footprint**: `mwoya.min.js` is **6.52 KB gzipped** (17.68 KB minified)
+- **Optional explicit store**: `plugins/mwoya.store.js` (**2.48 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
 - **TypeScript & AI-ready**: Full CJS + ESM `.d.ts`/`.d.mts` definitions and `llms.txt` quick reference included
 
 ## CDN (Zero Build)
@@ -18,17 +18,17 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 ### Classic `<script>` (jsDelivr — GitHub tag)
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/mwoya.min.js"></script>
 <!-- Optional store plugin -->
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/plugins/mwoya.store.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/plugins/mwoya.store.min.js"></script>
 ```
 
 ### Native ES Modules (`<script type="module">`)
 
 ```html
 <script type="module">
-  import mw, { h, render } from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/mwoya.min.mjs';
-  import mwoyaStore from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/plugins/mwoya.store.min.mjs';
+  import mw, { h, render } from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/mwoya.min.mjs';
+  import mwoyaStore from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/plugins/mwoya.store.min.mjs';
 
   mw.use({ plugin: mwoyaStore });
 </script>
@@ -37,16 +37,16 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 ### npm / unpkg / jsDelivr (when published to npm)
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/mwoya.js@1.0.0/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mwoya.js@1.1.0/mwoya.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/mwoya.js@1.0.0/mwoya.min.js"></script>
+<script src="https://unpkg.com/mwoya.js@1.1.0/mwoya.min.js"></script>
 ```
 
 ## Quick Start (Pure Imperative, Zero Build)
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/mwoya.min.js"></script>
 <script>
   let count = 0;
 
@@ -73,8 +73,8 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/mwoya.min.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/plugins/mwoya.store.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.1.0/plugins/mwoya.store.min.js"></script>
 <script>
   mw.use({ plugin: mwoyaStore });
   const store = mw.store.create({ initial: { count: 0 } });
@@ -124,14 +124,14 @@ mw.use({ plugin: mwoyaStore });
 
 | File | Raw | Gzip | Format |
 |---|---:|---:|---|
-| `mwoya.js` | 44.07 KB | 9.13 KB | Browser Global / CJS (source) |
-| `mwoya.min.js` | 17.46 KB | 6.45 KB | Browser Global / CJS (minified) |
-| `mwoya.mjs` | 44.46 KB | 9.31 KB | ES Module |
-| `mwoya.min.mjs` | 17.76 KB | 6.59 KB | ES Module (minified) |
-| `plugins/mwoya.store.js` | 15.00 KB | 3.17 KB | Browser Global / CJS (source) |
-| `plugins/mwoya.store.min.js` | 5.81 KB | 2.11 KB | Browser Global / CJS (minified) |
-| `plugins/mwoya.store.mjs` | 15.40 KB | 3.33 KB | ES Module |
-| `plugins/mwoya.store.min.mjs` | 5.97 KB | 2.19 KB | ES Module (minified) |
+| `mwoya.js` | 44.71 KB | 9.23 KB | Browser Global / CJS (source) |
+| `mwoya.min.js` | 17.68 KB | 6.52 KB | Browser Global / CJS (minified) |
+| `mwoya.mjs` | 45.11 KB | 9.42 KB | ES Module |
+| `mwoya.min.mjs` | 17.97 KB | 6.67 KB | ES Module (minified) |
+| `plugins/mwoya.store.js` | 18.66 KB | 3.71 KB | Browser Global / CJS (source) |
+| `plugins/mwoya.store.min.js` | 7.28 KB | 2.48 KB | Browser Global / CJS (minified) |
+| `plugins/mwoya.store.mjs` | 19.06 KB | 3.88 KB | ES Module |
+| `plugins/mwoya.store.min.mjs` | 7.44 KB | 2.56 KB | ES Module (minified) |
 
 Regenerate artifacts, print SRI (`sha384`) hashes, and run all tests & type checks:
 
@@ -167,7 +167,7 @@ mwoya.js/
 
 | Function | Purpose |
 |---|---|
-| `mw.h(spec)` | Create an HTML element (auto-namespaces unambiguous SVG tags) |
+| `mw.h(spec)` | Create an HTML element (auto-namespaces unambiguous SVG tags; auto-unwraps `{ el }` component handles and `DocumentFragment` in `children`) |
 | `mw.svg(spec)` | Create an SVG-namespace element explicitly |
 | `mw.render(opt)` | Patch `target` in place or render a (keyed/unkeyed) `items` list |
 | `mw.clear({ target })` | Run cleanups on managed descendants and empty `target` |
@@ -178,12 +178,13 @@ mwoya.js/
 
 ## Optional Store Plugin (`plugins/mwoya.store.js`)
 
-- `mw.store.create({ initial, maxReentrancy? })` — Create a store with a deep-cloned initial snapshot (default re-entrancy guard: `100`).
+- `mw.store.create({ initial, maxReentrancy? })` — Create a store with a deep-cloned initial snapshot including `Date`, `RegExp`, `Map`, `Set`, `ArrayBuffer`, and typed arrays (default re-entrancy guard: `100`).
 - `store.get()` — Read current state.
 - `store.set(patchOrUpdater)` — Shallow-merge plain objects (no-op when values are identical, `__proto__` guarded) or run `(prev) => next`; batches synchronous updates into one microtask.
 - `store.flush()` — Synchronously drain pending notifications including re-entrant updates.
 - `store.subscribe(fn, { immediate? })` — Subscribe to state changes; returns `unsubscribe()`.
-- `store.watch(selector, fn, { immediate?, equal? })` — Subscribe to a derived slice with default `shallowEqual`; returns `unsubscribe()`.
+- `store.watch(selector, fn, { immediate?, equal?, abortable? })` — Subscribe to a selected slice with default `shallowEqual`; pass `abortable: true` to receive a 4th `AbortSignal` argument that aborts previous in-flight work on re-trigger, `unsubscribe()`, or `destroy()`.
+- `store.derive(selector, compute, { equal? })` — Create a pull-based 1-step memoized getter `() => R` that recomputes `compute(slice, state)` only when `selector(state)` changes.
 - `store.reset()` / `store.destroy()` / `store.listenerCount()` — Reset to initial snapshot, clear all listeners, or inspect active listener count.
 
 ## AI / LLM Usage

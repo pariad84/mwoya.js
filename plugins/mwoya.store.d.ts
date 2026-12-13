@@ -1,6 +1,6 @@
 /**
- * TypeScript definitions for mwoya.store.js v1.0.0
- * Official zero-magic store plugin for mwoya.js v1.0.0.
+ * TypeScript definitions for mwoya.store.js v1.1.0
+ * Official zero-magic store plugin for mwoya.js v1.1.0.
  */
 import mw = require('../mwoya');
 

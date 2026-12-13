@@ -1,16 +1,16 @@
-/*! mwoya.js v1.0.0 | MIT License | https://github.com/pariad84/mwoya.js */
+/*! mwoya.js v1.1.0 | MIT License | https://github.com/pariad84/mwoya.js */
 // Auto-generated ES module wrapper. Edit mwoya.js and run `npm run build`.
 const _mwoyaModule = { exports: {} };
 (function (module, exports) {
 /**
- * mwoya.js v1.0.0 — Ultra-simple, zero-dependency Vanilla JS UI core
+ * mwoya.js v1.1.0 — Ultra-simple, zero-dependency Vanilla JS UI core
  * Flat API: mw.h, mw.svg, mw.render, mw.clear, mw.destroy + mw.data + mw.use()
  */
 
 ((global) => {
     'use strict';
 
-    const VERSION = '1.0.0';
+    const VERSION = '1.1.0';
     const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object' && module.exports !== null;
 
     if (!isCommonJS && global.mw && global.mw.version) {
