@@ -1,0 +1,155 @@
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import mw from '../mwoya.mjs';
+import mwoyaStore from '../plugins/mwoya.store.mjs';
+import { setupDom } from './helpers/dom.mjs';
+
+const flushMicrotasks = () => new Promise((r) => queueMicrotask(() => queueMicrotask(r)));
+
+describe('mwoya.store.js plugin', () => {
+  let env;
+  let inst;
+
+  beforeEach(() => {
+    env = setupDom();
+    inst = mw.createInstance();
+    inst.use({ plugin: mwoyaStore });
+  });
+
+  afterEach(async () => {
+    await env.teardown();
+  });
+
+  it('batches synchronous set() updates into a single microtask notification and supports flush()', async () => {
+    const store = inst.store.create({ initial: { count: 0, text: 'a' } });
+    const events = [];
+    store.subscribe((next, prev) => events.push({ next, prev }));
+
+    store.set({ count: 1 });
+    store.set({ count: 2 });
+    store.set({ text: 'b' });
+    assert.equal(events.length, 0);
+
+    await flushMicrotasks();
+    assert.equal(events.length, 1);
+    assert.deepEqual(events[0].prev, { count: 0, text: 'a' });
+    assert.deepEqual(events[0].next, { count: 2, text: 'b' });
+
+    // Identical shallow patch is a no-op
+    store.set({ count: 2, text: 'b' });
+    store.flush();
+    assert.equal(events.length, 1);
+
+    // Synchronous flush()
+    store.set({ count: 3 });
+    store.flush();
+    assert.equal(events.length, 2);
+    assert.equal(events[1].next.count, 3);
+  });
+
+  it('guards against __proto__ pollution in plain-object patches', () => {
+    const store = inst.store.create({ initial: { safe: true } });
+    const malicious = JSON.parse('{"__proto__":{"polluted":true},"safe":false}');
+    store.set(malicious);
+    assert.equal(({}).polluted, undefined);
+    assert.equal(store.get().safe, false);
+  });
+
+  it('handles subscribe() during pending batch without duplicate fire', async () => {
+    const store = inst.store.create({ initial: { count: 0 } });
+    store.set({ count: 1 });
+
+    const seen = [];
+    store.subscribe((next) => seen.push(next.count));
+
+    await flushMicrotasks();
+    assert.deepEqual(seen, []);
+
+    store.set({ count: 2 });
+    await flushMicrotasks();
+    assert.deepEqual(seen, [2]);
+  });
+
+  it('watch() notifies only when selected slice changes and integrates with ref cleanup', async () => {
+    const store = inst.store.create({ initial: { count: 0, filter: 'all' } });
+    const calls = [];
+
+    const badge = inst.h({
+      tag: 'span',
+      ref: (el) => store.watch(
+        (s) => ({ count: s.count }),
+        (slice) => {
+          calls.push(slice.count);
+          el.textContent = String(slice.count);
+        },
+        { immediate: true }
+      )
+    });
+
+    assert.equal(badge.textContent, '0');
+    assert.deepEqual(calls, [0]);
+    assert.equal(store.listenerCount(), 1);
+
+    // Unrelated field change should not trigger watcher
+    store.set({ filter: 'done' });
+    store.flush();
+    assert.deepEqual(calls, [0]);
+
+    // Relevant field change updates DOM
+    store.set({ count: 5 });
+    store.flush();
+    assert.equal(badge.textContent, '5');
+    assert.deepEqual(calls, [0, 5]);
+
+    // Destroying element automatically unsubscribes watcher
+    inst.destroy({ target: badge });
+    assert.equal(store.listenerCount(), 0);
+    store.set({ count: 9 });
+    store.flush();
+    assert.deepEqual(calls, [0, 5]);
+  });
+
+  it('deep-clones initial state for reset() and skips no-op resets', () => {
+    const initial = { items: [1, 2], created: new Date('2026-01-01T00:00:00Z'), set: new Set(['a']) };
+    const store = inst.store.create({ initial });
+    initial.items.push(999);
+    assert.deepEqual(store.get().items, [1, 2]);
+
+    let notifications = 0;
+    store.subscribe(() => { notifications += 1; });
+
+    store.reset();
+    store.flush();
+    assert.equal(notifications, 0);
+
+    store.set({ items: [3] });
+    store.flush();
+    assert.equal(notifications, 1);
+
+    store.reset();
+    store.flush();
+    assert.equal(notifications, 2);
+    assert.deepEqual(store.get().items, [1, 2]);
+  });
+
+  it('guards against infinite re-entrant set() loops via maxReentrancy', () => {
+    const store = inst.store.create({ initial: { n: 0 }, maxReentrancy: 3 });
+    const origError = console.error;
+    const errors = [];
+    console.error = (...args) => errors.push(args.join(' '));
+    try {
+      store.subscribe((s) => {
+        store.set({ n: s.n + 1 });
+      });
+      store.set({ n: 1 });
+      store.flush();
+      assert.equal(store.get().n, 5);
+      assert.ok(errors.some((e) => e.includes('max re-entrancy depth (3) exceeded')));
+    } finally {
+      console.error = origError;
+    }
+
+    store.destroy();
+    assert.equal(store.listenerCount(), 0);
+  });
+});

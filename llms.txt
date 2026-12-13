@@ -1,7 +1,7 @@
 # mwoya.js v1.0.0 — LLM / Developer Quick Reference
 
-Zero-dependency, zero-build Vanilla JS UI core (10 public functions, zero internal DOM attributes, ~9.0 KB gzipped unminified).
-File: `mwoya.js` — Global `window.mw` in browsers, `module.exports` in CommonJS.
+Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~6.3 KB gzipped minified / ~8.9 KB unminified).
+Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.exports` in CommonJS), `mwoya.mjs` / `mwoya.min.mjs` (ES Modules with default + named exports).
 
 ## 1. Public API (10 functions + `mw.version`)
 
@@ -13,7 +13,7 @@ File: `mwoya.js` — Global `window.mw` in browsers, `module.exports` in CommonJ
 - `mw.data.get({ target, coerce? })` — Collect `[data-mw-bind], input[name], select[name], textarea[name]` values inside `target`, stopping at nested `[data-mw-scope]` boundaries. Set `coerce: true` to convert `type="number"`/`range` to `Number` (empty string -> `null`).
 - `mw.data.set({ target, values })` — Populate matching controls inside `target` (respecting `data-mw-scope`).
 - `mw.data.clear({ target, includeHidden? })` — Reset controls inside `target`. Single `<select>` resets to its first `<option>` value (or `''` if it has no options). Preserves `<input type="hidden">` by default; pass `includeHidden: true` to clear hidden inputs too.
-- `mw.use({ plugin, options? })` — Extend `mw` via `plugin({ mw, options })`; returns `mw`.
+- `mw.use({ plugin, options? })` — Extend `mw` via `plugin({ mw, options, addCleanup })`; returns `mw`. Use `addCleanup(target, fn)` inside plugins to attach independent teardown callbacks without colliding with user `ref` cleanups.
 - `mw.createInstance()` — Create an isolated `mw` instance with its own `WeakMap` metadata registry.
 
 ## 2. Element / Render Spec Props (`mw.h`, `mw.svg`, `mw.render`)

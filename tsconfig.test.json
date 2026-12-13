@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": false
+  },
+  "include": [
+    "mwoya.d.ts",
+    "mwoya.d.mts",
+    "plugins/mwoya.store.d.ts",
+    "plugins/mwoya.store.d.mts",
+    "test/types-cjs.cts",
+    "test/types-esm.mts"
+  ]
+}

@@ -1,17 +1,56 @@
 {
   "name": "mwoya.js",
   "version": "1.0.0",
-  "description": "Ultra-simple, zero-dependency, zero-build Vanilla JS UI core with zero implicit magic.",
+  "description": "Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — no declarative magic, no reactivity.",
   "main": "./mwoya.js",
+  "module": "./mwoya.mjs",
   "types": "./mwoya.d.ts",
+  "jsdelivr": "./mwoya.min.js",
+  "unpkg": "./mwoya.min.js",
   "exports": {
     ".": {
-      "types": "./mwoya.d.ts",
+      "import": {
+        "types": "./mwoya.d.mts",
+        "default": "./mwoya.mjs"
+      },
+      "require": {
+        "types": "./mwoya.d.ts",
+        "default": "./mwoya.js"
+      },
       "default": "./mwoya.js"
     },
+    "./min": {
+      "import": {
+        "types": "./mwoya.d.mts",
+        "default": "./mwoya.min.mjs"
+      },
+      "require": {
+        "types": "./mwoya.d.ts",
+        "default": "./mwoya.min.js"
+      },
+      "default": "./mwoya.min.js"
+    },
     "./store": {
-      "types": "./plugins/mwoya.store.d.ts",
+      "import": {
+        "types": "./plugins/mwoya.store.d.mts",
+        "default": "./plugins/mwoya.store.mjs"
+      },
+      "require": {
+        "types": "./plugins/mwoya.store.d.ts",
+        "default": "./plugins/mwoya.store.js"
+      },
       "default": "./plugins/mwoya.store.js"
+    },
+    "./store/min": {
+      "import": {
+        "types": "./plugins/mwoya.store.d.mts",
+        "default": "./plugins/mwoya.store.min.mjs"
+      },
+      "require": {
+        "types": "./plugins/mwoya.store.d.ts",
+        "default": "./plugins/mwoya.store.min.js"
+      },
+      "default": "./plugins/mwoya.store.min.js"
     },
     "./plugins/mwoya.store.js": {
       "types": "./plugins/mwoya.store.d.ts",
@@ -21,16 +60,33 @@
   },
   "files": [
     "mwoya.js",
+    "mwoya.min.js",
+    "mwoya.mjs",
+    "mwoya.min.mjs",
     "mwoya.d.ts",
+    "mwoya.d.mts",
     "plugins/mwoya.store.js",
+    "plugins/mwoya.store.min.js",
+    "plugins/mwoya.store.mjs",
+    "plugins/mwoya.store.min.mjs",
     "plugins/mwoya.store.d.ts",
+    "plugins/mwoya.store.d.mts",
     "llms.txt",
     "README.md",
     "LICENSE"
   ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "check": "npm run build:check && npm test && npm run typecheck"
+  },
   "keywords": [
     "mwoya",
     "mwoya.js",
+    "imperative",
+    "explicit",
     "dom",
     "ui",
     "vanilla-js",
@@ -39,6 +95,20 @@
     "lightweight",
     "store"
   ],
+  "author": "pariad84",
   "license": "MIT",
-  "sideEffects": false
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pariad84/mwoya.js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/pariad84/mwoya.js/issues"
+  },
+  "homepage": "https://github.com/pariad84/mwoya.js#readme",
+  "sideEffects": false,
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2"
+  }
 }

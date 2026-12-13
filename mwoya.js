@@ -7,7 +7,7 @@
     'use strict';
 
     const VERSION = '1.0.0';
-    const isCommonJS = typeof module !== 'undefined' && module.exports;
+    const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object' && module.exports !== null;
 
     if (!isCommonJS && global.mw && global.mw.version) {
         if (global.mw.version !== VERSION) {
@@ -729,8 +729,17 @@
             if (!props) return;
 
             const hasChildren = hasOwn.call(props, 'children') && props.children !== undefined;
+            const hasText = props.text !== undefined && props.text !== null && props.text !== false;
+            let fastTextNode = null;
             if (isUpdate && !hasChildren && props.text !== undefined) {
-                mw.clear({ target: el });
+                const meta = metaMap.get(el);
+                const hasKeyed = Boolean(meta && meta.keyedNodes && meta.keyedNodes.size > 0);
+                const first = el.firstChild;
+                if (hasText && !hasKeyed && (!first || (first.nodeType === 3 && !first.nextSibling))) {
+                    fastTextNode = first;
+                } else {
+                    mw.clear({ target: el });
+                }
             }
 
             if (props.class !== undefined) {
@@ -762,12 +771,16 @@
                 applyAttr(el, k, val, isUpdate);
             }
 
-            const hasText = props.text !== undefined && props.text !== null && props.text !== false;
             if (hasChildren) {
                 const combined = hasText ? [String(props.text), props.children] : props.children;
                 reconcileChildren(el, combined, isUpdate);
             } else if (hasText) {
-                el.textContent = String(props.text);
+                const nextText = String(props.text);
+                if (fastTextNode) {
+                    if (fastTextNode.nodeValue !== nextText) fastTextNode.nodeValue = nextText;
+                } else {
+                    el.textContent = nextText;
+                }
             }
             if (props.value !== undefined) {
                 const nextVal = props.value === null ? '' : String(props.value);
@@ -995,12 +1008,29 @@
         // 4. Plugin hook & instance metadata
         // =====================================================================
 
+        function addCleanup(target, fn) {
+            if (!validateTarget(target, 'addCleanup') || typeof fn !== 'function') {
+                return () => {};
+            }
+            const meta = ensureMeta(target);
+            meta.cleanups.push(fn);
+            let active = true;
+            return () => {
+                if (!active) return;
+                active = false;
+                const cur = metaMap.get(target);
+                if (!cur) return;
+                const idx = cur.cleanups.indexOf(fn);
+                if (idx !== -1) cur.cleanups.splice(idx, 1);
+            };
+        }
+
         mw.use = (opt) => {
             const plugin = opt && opt.plugin;
             if (typeof plugin !== 'function') {
                 throw new Error('[mw.use] requires a "plugin" function');
             }
-            plugin({ mw, options: opt.options });
+            plugin({ mw, options: opt.options, addCleanup });
             return mw;
         };
 

@@ -1,39 +1,80 @@
 # mwoya.js v1.0.0
 
-Ultra-simple, zero-dependency, zero-build Vanilla JS UI core with zero implicit magic.
+Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
+
+**Design philosophy**: Not a declarative framework, and no reactive magic — no virtual DOM, no signals, no Proxies, no templates, and no compiler. You create real DOM nodes, update them explicitly when you want, and keep full control over execution order.
 
 - **10 public functions**: `mw.h`, `mw.svg`, `mw.render`, `mw.clear`, `mw.destroy`, `mw.data.get/set/clear`, `mw.use`, `mw.createInstance`
+- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly; explicit updates without hidden re-render cycles
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
 - **Secure by default**: No `innerHTML`, blocks unsafe tags, inline `on*` attributes, `srcdoc`, and unsafe URL schemes (with strict raster-image `data:` whitelist)
 - **Fast keyed lists**: Longest Increasing Subsequence (LIS) minimal DOM moves with `{ el, update }` reuse
-- **Optional zero-magic store**: `plugins/mwoya.store.js` for microtask-batched state, `watch(selector, fn)` with shallow equality, and direct `ref` cleanup integration
-- **TypeScript & AI-ready**: Full UMD `.d.ts` definitions and `llms.txt` quick reference included
+- **Tiny footprint**: `mwoya.min.js` is **6.45 KB gzipped** (17.46 KB minified)
+- **Optional explicit store**: `plugins/mwoya.store.js` (**2.11 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn)` with shallow equality, and direct `ref` cleanup integration
+- **TypeScript & AI-ready**: Full CJS + ESM `.d.ts`/`.d.mts` definitions and `llms.txt` quick reference included
 
-## Directory Structure
+## CDN (Zero Build)
 
-```text
-mwoya.js/
-├── package.json
-├── README.md
-├── LICENSE
-├── llms.txt
-├── mwoya.js
-├── mwoya.d.ts
-├── plugins/
-│   ├── mwoya.store.js
-│   └── mwoya.store.d.ts
-└── examples/
-    ├── todo-store.html      # Starter: core + official store plugin
-    ├── spreadsheet.html     # Showcase: formula engine & SVG chart
-    └── space-shooter.html   # Showcase: 60fps SVG arcade game
+### Classic `<script>` (jsDelivr — GitHub tag)
+
+```html
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/mwoya.min.js"></script>
+<!-- Optional store plugin -->
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/plugins/mwoya.store.min.js"></script>
 ```
 
-## Quick Start (Browser, Zero Build)
+### Native ES Modules (`<script type="module">`)
+
+```html
+<script type="module">
+  import mw, { h, render } from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/mwoya.min.mjs';
+  import mwoyaStore from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/plugins/mwoya.store.min.mjs';
+
+  mw.use({ plugin: mwoyaStore });
+</script>
+```
+
+### npm / unpkg / jsDelivr (when published to npm)
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/mwoya.js@1.0.0/mwoya.min.js"></script>
+<!-- or -->
+<script src="https://unpkg.com/mwoya.js@1.0.0/mwoya.min.js"></script>
+```
+
+## Quick Start (Pure Imperative, Zero Build)
 
 ```html
 <div id="app"></div>
-<script src="./mwoya.js"></script>
-<script src="./plugins/mwoya.store.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/mwoya.min.js"></script>
+<script>
+  let count = 0;
+
+  const label = mw.h({ tag: 'span', text: 'Count: 0' });
+  const button = mw.h({
+    tag: 'button',
+    text: '+1',
+    event: {
+      click: () => {
+        count += 1;
+        mw.render({ target: label, text: `Count: ${count}` });
+      }
+    }
+  });
+
+  mw.render({
+    target: document.querySelector('#app'),
+    children: [label, button]
+  });
+</script>
+```
+
+### With Optional Store Plugin (`plugins/mwoya.store.js`)
+
+```html
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/mwoya.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v1.0.0/plugins/mwoya.store.min.js"></script>
 <script>
   mw.use({ plugin: mwoyaStore });
   const store = mw.store.create({ initial: { count: 0 } });
@@ -61,13 +102,65 @@ mwoya.js/
 </script>
 ```
 
-## CommonJS / Node.js / Bundlers
+## Node.js / Bundlers (ESM & CommonJS)
 
 ```js
+// ES Modules
+import mw, { h, render } from 'mwoya.js';
+import mwoyaStore from 'mwoya.js/store';
+
+mw.use({ plugin: mwoyaStore });
+```
+
+```js
+// CommonJS
 const mw = require('mwoya.js');
 const mwoyaStore = require('mwoya.js/store');
 
 mw.use({ plugin: mwoyaStore });
+```
+
+## Bundle Sizes
+
+| File | Raw | Gzip | Format |
+|---|---:|---:|---|
+| `mwoya.js` | 44.07 KB | 9.13 KB | Browser Global / CJS (source) |
+| `mwoya.min.js` | 17.46 KB | 6.45 KB | Browser Global / CJS (minified) |
+| `mwoya.mjs` | 44.46 KB | 9.31 KB | ES Module |
+| `mwoya.min.mjs` | 17.76 KB | 6.59 KB | ES Module (minified) |
+| `plugins/mwoya.store.js` | 15.00 KB | 3.17 KB | Browser Global / CJS (source) |
+| `plugins/mwoya.store.min.js` | 5.81 KB | 2.11 KB | Browser Global / CJS (minified) |
+| `plugins/mwoya.store.mjs` | 15.40 KB | 3.33 KB | ES Module |
+| `plugins/mwoya.store.min.mjs` | 5.97 KB | 2.19 KB | ES Module (minified) |
+
+Regenerate artifacts, print SRI (`sha384`) hashes, and run all tests & type checks:
+
+```bash
+npm run build
+npm run check
+```
+
+## Directory Structure
+
+```text
+mwoya.js/
+├── package.json
+├── README.md
+├── LICENSE
+├── llms.txt
+├── mwoya.js / mwoya.min.js
+├── mwoya.mjs / mwoya.min.mjs
+├── mwoya.d.ts / mwoya.d.mts
+├── plugins/
+│   ├── mwoya.store.js / mwoya.store.min.js
+│   ├── mwoya.store.mjs / mwoya.store.min.mjs
+│   └── mwoya.store.d.ts / mwoya.store.d.mts
+├── scripts/
+│   └── build.mjs
+└── examples/
+    ├── todo-store.html      # Starter: core + optional store plugin
+    ├── spreadsheet.html     # Showcase: formula engine & SVG chart
+    └── space-shooter.html   # Showcase: 60fps SVG arcade game
 ```
 
 ## Core API
@@ -83,7 +176,7 @@ mw.use({ plugin: mwoyaStore });
 | `mw.use({ plugin, options? })` | Register a plugin (e.g. `mwoyaStore`) |
 | `mw.createInstance()` | Create an isolated `mw` instance with its own `WeakMap` registry |
 
-## Official Store Plugin (`plugins/mwoya.store.js`)
+## Optional Store Plugin (`plugins/mwoya.store.js`)
 
 - `mw.store.create({ initial, maxReentrancy? })` — Create a store with a deep-cloned initial snapshot (default re-entrancy guard: `100`).
 - `store.get()` — Read current state.
@@ -95,7 +188,7 @@ mw.use({ plugin: mwoyaStore });
 
 ## AI / LLM Usage
 
-Provide `llms.txt` as context when working with AI coding assistants for complete API rules and recommended patterns.
+Provide `llms.txt` as context when working with AI coding assistants for complete API rules and recommended imperative patterns.
 
 ## License
 

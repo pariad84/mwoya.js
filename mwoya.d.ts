@@ -24,7 +24,7 @@ declare namespace mw {
     | null
     | false
     | undefined
-    | readonly (string | null | false | undefined)[]
+    | readonly MwClassValue[]
     | Record<string, boolean | null | undefined>;
 
   /**
@@ -288,6 +288,11 @@ declare namespace mw {
   export interface MwPluginContext<O = unknown> {
     mw: MwInstance;
     options: O;
+    /** Attach an independent teardown callback to a DOM node without colliding with user `ref` cleanups. */
+    addCleanup: <E extends Element = Element>(
+      target: MwNullableTarget<E>,
+      fn: MwRefCleanup<E>
+    ) => () => void;
   }
 
   export interface MwUseOptions<O = unknown> {

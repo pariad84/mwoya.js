@@ -18,7 +18,15 @@
 
     const VERSION = '1.0.0';
     const hasOwn = Object.prototype.hasOwnProperty;
-    const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object';
+    const isCommonJS = typeof module !== 'undefined' && typeof module.exports === 'object' && module.exports !== null;
+
+    if (!isCommonJS && global.mwoyaStore && global.mwoyaStore.version) {
+        if (global.mwoyaStore.version !== VERSION) {
+            console.warn(`[mw.store] version mismatch: existing v${global.mwoyaStore.version} kept over v${VERSION}`);
+        }
+        return;
+    }
+
     const scheduleMicrotask = typeof queueMicrotask === 'function'
         ? queueMicrotask
         : (fn) => Promise.resolve().then(fn);

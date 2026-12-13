@@ -1,0 +1,43 @@
+import mw = require('../mwoya.js');
+import mwoyaStore = require('../plugins/mwoya.store.js');
+
+mw.use({ plugin: mwoyaStore });
+mw.use({
+  plugin: ({ mw: m, addCleanup }) => {
+    const el = m.h({ tag: 'div', text: 'hi' });
+    const off: () => void = addCleanup(el, () => {});
+    off();
+  }
+});
+
+const btn: HTMLButtonElement = mw.h({
+  tag: 'button',
+  class: ['btn', { active: true }],
+  style: { width: '100px', opacity: 0.9, '--x': '1px' },
+  event: { click: (e: MouseEvent) => { void e.clientX; } }
+});
+
+const circle: SVGCircleElement = mw.h({ tag: 'circle', cx: '10', cy: '10', r: '5' });
+const anim: SVGAnimateElement = mw.svg({ tag: 'animate', attributeName: 'opacity' });
+
+const store = mw.store.create({ initial: { count: 0 } });
+const unsub: () => void = store.watch(
+  (s) => s.count,
+  (next: number, prev: number | undefined) => { void next; void prev; },
+  { immediate: true }
+);
+
+mw.render({ target: btn, text: 'clicked', classToggle: { active: false } });
+mw.render({
+  target: document.body,
+  items: [{ id: 1, name: 'a' }],
+  key: 'id',
+  create: (item) => ({
+    el: mw.h({ tag: 'li', text: item.name }),
+    update: (next) => { void next.name; }
+  })
+});
+
+void circle;
+void anim;
+void unsub;
