@@ -1,6 +1,6 @@
 # mwoya.js v2.0.0 — LLM / Developer Quick Reference
 
-Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~5.17 KB gzipped minified / ~7.51 KB unminified).
+Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~5.01 KB gzipped minified / ~7.29 KB unminified).
 Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.exports` in CommonJS), `mwoya.mjs` / `mwoya.min.mjs` (ES Modules with default + named exports).
 
 ## 1. Public API (10 functions + `mw.version`)
@@ -121,7 +121,7 @@ function Panel(store) {
 7. **Updating `<a target>`**: Because `target` is the destination DOM node in `mw.render({ target, ... })`, set `<a target="_blank">` at creation with `mw.h()` or via `linkEl.setAttribute('target', '_blank')`.
 8. **Non-bubbling events in `delegate`**: For `focus`, `blur`, or `scroll`, pass `{ handler: fn, options: { capture: true } }`.
 9. **Never use raw `el.remove()` on managed nodes**: Always use `mw.destroy({ target: el })` so `ref` cleanups and listeners are torn down.
-10. **Built-in XSS guardrails**: No `innerHTML` API exists. `script`/`base`/`meta`/`object`/`embed`, **all attributes matching `/^on[a-z]/i`** (`on` + ASCII letter, blocked conservatively even for non-standard names), `srcdoc`, and `javascript:`/`vbscript:` and non-image `data:` URLs (only `data:image/png|jpeg|gif|webp|avif` are allowed) in URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`, `data`, `poster`) are blocked automatically. Do not pass untrusted external JSON directly as element specs (`iframe`, `style`, and `link` remain allowed for trusted app code).
+10. **Built-in XSS guardrails**: No `innerHTML` API exists (`textContent` only), and `javascript:` / `vbscript:` URLs in URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`) are blocked automatically. Do not pass untrusted external JSON directly as element specs — sanitize untrusted inputs at the application boundary or with CSP.
 11. **`ref` runs before DOM connection**: Inside `mw.h()`, `ref(el)` runs while `el.isConnected === false`. Defer `el.focus()`, layout measurement (`getBoundingClientRect`), or third-party chart mounting with `requestAnimationFrame(() => ...)` or `queueMicrotask(() => ...)`.
 12. **Keyed `create` must return `{ el, update }` to reuse nodes**: Returning a bare DOM `Node` from `create` in keyed `render()` replaces the node on every update instead of reusing it.
 13. **`mw.data.get()` includes `disabled` controls**: Unlike native `FormData`, disabled inputs/selects inside `target` are still collected.

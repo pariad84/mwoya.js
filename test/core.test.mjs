@@ -81,11 +81,7 @@ describe('mwoya.js core', () => {
       assert.equal(cb.indeterminate, true);
     });
 
-    it('blocks unsafe tags, inline event attributes, srcdoc, and unsafe URLs', () => {
-      for (const badTag of ['script', 'base', 'meta', 'object', 'embed']) {
-        assert.throws(() => inst.h({ tag: badTag }), /blocked unsafe tag/);
-      }
-
+    it('blocks javascript:/vbscript: URLs while allowing legitimate data: links and custom attributes', () => {
       const origWarn = console.warn;
       const warnings = [];
       console.warn = (...args) => warnings.push(args.join(' '));
@@ -93,24 +89,21 @@ describe('mwoya.js core', () => {
         const a = inst.h({
           tag: 'a',
           href: '  JaVaScRiPt:alert(1)',
-          onclick: 'alert(1)',
-          oncustom: 'bad'
+          online: 'true'
         });
         assert.equal(a.hasAttribute('href'), false);
-        assert.equal(a.hasAttribute('onclick'), false);
-        assert.equal(a.hasAttribute('oncustom'), false);
+        assert.equal(a.getAttribute('online'), 'true');
 
-        const iframe = inst.h({ tag: 'iframe', srcdoc: '<script>x</script>', src: 'data:text/html,hi' });
-        assert.equal(iframe.hasAttribute('srcdoc'), false);
-        assert.equal(iframe.hasAttribute('src'), false);
+        const form = inst.h({ tag: 'form', action: 'vbscript:msgbox(1)' });
+        assert.equal(form.hasAttribute('action'), false);
 
-        const svgDataImg = inst.h({ tag: 'img', src: 'data:image/svg+xml,<svg/>' });
-        assert.equal(svgDataImg.hasAttribute('src'), false);
+        const csvLink = inst.h({ tag: 'a', href: 'data:text/csv;charset=utf-8,a,b', download: 'out.csv' });
+        assert.equal(csvLink.getAttribute('href'), 'data:text/csv;charset=utf-8,a,b');
 
         const safeImg = inst.h({ tag: 'img', src: 'data:image/png;base64,iVBORw0KGgo=' });
         assert.equal(safeImg.getAttribute('src'), 'data:image/png;base64,iVBORw0KGgo=');
 
-        assert.ok(warnings.length >= 6);
+        assert.equal(warnings.length, 2);
       } finally {
         console.warn = origWarn;
       }

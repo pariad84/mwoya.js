@@ -28,12 +28,8 @@ const _mwoyaModule = { exports: {} };
     const SCOPE_ATTR = 'data-mw-scope';
     const hasOwn = Object.prototype.hasOwnProperty;
 
-    const BLOCKED_TAGS = Object.assign(Object.create(null), {
-        script: 1, base: 1, meta: 1, object: 1, embed: 1
-    });
-
     const URL_ATTRS = Object.assign(Object.create(null), {
-        href: 1, src: 1, action: 1, formaction: 1, 'xlink:href': 1, data: 1, poster: 1
+        href: 1, src: 1, action: 1, formaction: 1, 'xlink:href': 1
     });
 
     const DOM_PROPS = Object.assign(Object.create(null), {
@@ -57,7 +53,6 @@ const _mwoyaModule = { exports: {} };
         items: 1, create: 1, key: 1, empty: 1
     });
 
-    const INLINE_EVENT_RE = /^on[a-z]/i;
     const DELEGATE_KEY_RE = /^\s*([^\s]+)\s+(.+)$/;
     const BIND_SELECTOR = '[data-mw-bind], input[name], select[name], textarea[name]';
     const IGNORED_INPUT_TYPES = Object.assign(Object.create(null), {
@@ -174,27 +169,14 @@ const _mwoyaModule = { exports: {} };
         if (el.classList.length === 0) el.removeAttribute('class');
     }
 
-    const SAFE_DATA_URL_RE = /^data:image\/(png|jpe?g|gif|webp|avif)(?:[;,]|$)/i;
-
     function isUnsafeUrl(value) {
         const normalized = String(value).replace(/[\u0000-\u001F\u007F\s]+/g, '').toLowerCase();
-        if (normalized.startsWith('javascript:') || normalized.startsWith('vbscript:')) {
-            return true;
-        }
-        if (normalized.startsWith('data:')) {
-            return !SAFE_DATA_URL_RE.test(normalized);
-        }
-        return false;
+        return normalized.startsWith('javascript:') || normalized.startsWith('vbscript:');
     }
 
     function applyAttr(el, key, value, isUpdate) {
         const lowerKey = key.toLowerCase();
         if (value === null || value === undefined) {
-            if (isUpdate) el.removeAttribute(key);
-            return;
-        }
-        if (INLINE_EVENT_RE.test(lowerKey) || lowerKey === 'srcdoc') {
-            console.warn(`[mw] blocked unsafe attribute "${key}"`);
             if (isUpdate) el.removeAttribute(key);
             return;
         }
@@ -707,10 +689,6 @@ const _mwoyaModule = { exports: {} };
             const trimmedTag = (isPlainObject(spec) && typeof spec.tag === 'string') ? spec.tag.trim() : '';
             if (!trimmedTag) {
                 throw new Error(`[${apiName}] "tag" must be a non-empty string`);
-            }
-            const lowerTag = trimmedTag.toLowerCase();
-            if (BLOCKED_TAGS[lowerTag]) {
-                throw new Error(`[${apiName}] blocked unsafe tag "${trimmedTag}"`);
             }
             const el = forceSvg
                 ? document.createElementNS(SVG_NS, trimmedTag)

@@ -168,7 +168,7 @@ declare namespace mw {
     'data-mw-bind'?: string;
     /**
      * Additional HTML/SVG, `aria-*`, or `data-*` attributes.
-     * Note: `on*` inline handler attributes and unsafe URLs (`javascript:`, `srcdoc`, etc.)
+     * Note: `javascript:` and `vbscript:` URLs in URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`)
      * are blocked automatically by mwoya.js.
      */
     [attr: string]: unknown;
