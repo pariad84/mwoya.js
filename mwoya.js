@@ -64,7 +64,7 @@
         return val !== null && typeof val === 'object' && typeof val.nodeType === 'number';
     }
 
-    function computeLisSet(seq) {
+    function computeLisDesc(seq) {
         const n = seq.length;
         const tails = [];
         const prev = new Array(n);
@@ -81,41 +81,52 @@
             prev[i] = lo > 0 ? tails[lo - 1] : -1;
             tails[lo] = i;
         }
-        const lis = new Set();
+        const lis = [];
         let k = tails.length > 0 ? tails[tails.length - 1] : -1;
         while (k !== -1) {
-            lis.add(k);
+            lis.push(k);
             k = prev[k];
         }
         return lis;
     }
 
     function placeByLis(parent, ordered) {
-        if (ordered.length === 0) return;
-        if (parent.childNodes.length === 0) {
+        const len = ordered.length;
+        if (len === 0) return;
+        let cur = parent.firstChild;
+        if (!cur) {
             const frag = document.createDocumentFragment();
-            for (let i = 0; i < ordered.length; i++) frag.appendChild(ordered[i]);
+            for (let i = 0; i < len; i++) frag.appendChild(ordered[i]);
             parent.appendChild(frag);
             return;
         }
-        const oldIndexMap = new Map();
-        for (let i = 0; i < parent.childNodes.length; i++) {
-            oldIndexMap.set(parent.childNodes[i], i);
+
+        let match = 0;
+        while (cur && match < len && cur === ordered[match]) {
+            cur = cur.nextSibling;
+            match++;
         }
-        const seq = new Array(ordered.length);
-        for (let i = 0; i < ordered.length; i++) {
+        if (match === len && !cur) return;
+
+        const oldIndexMap = new Map();
+        for (let n = parent.firstChild, idx = 0; n; n = n.nextSibling, idx++) {
+            oldIndexMap.set(n, idx);
+        }
+        const seq = new Array(len);
+        for (let i = 0; i < len; i++) {
             const idx = oldIndexMap.get(ordered[i]);
             seq[i] = idx !== undefined ? idx : -1;
         }
-        const lisSet = computeLisSet(seq);
+        const lis = computeLisDesc(seq);
 
         let refNode = null;
-        for (let i = ordered.length - 1; i >= 0; i--) {
+        let lisPtr = 0;
+        for (let i = len - 1; i >= 0; i--) {
             const node = ordered[i];
-            if (!lisSet.has(i)) {
-                if (node.parentNode !== parent || node.nextSibling !== refNode) {
-                    parent.insertBefore(node, refNode);
-                }
+            if (lisPtr < lis.length && lis[lisPtr] === i) {
+                lisPtr++;
+            } else if (node.parentNode !== parent || node.nextSibling !== refNode) {
+                parent.insertBefore(node, refNode);
             }
             refNode = node;
         }
@@ -151,8 +162,8 @@
             return;
         }
         if (isPlainObject(val)) {
-            for (const [key, active] of Object.entries(val)) {
-                if (active) {
+            for (const key in val) {
+                if (hasOwn.call(val, key) && val[key]) {
                     const trimmed = key.trim();
                     if (trimmed) out.push(trimmed);
                 }
@@ -162,8 +173,9 @@
 
     function applyClassToggle(el, map) {
         if (!isPlainObject(map)) return;
-        for (const [key, val] of Object.entries(map)) {
-            const active = Boolean(val);
+        for (const key in map) {
+            if (!hasOwn.call(map, key)) continue;
+            const active = Boolean(map[key]);
             for (const part of key.trim().split(/\s+/)) {
                 if (part) el.classList.toggle(part, active);
             }
@@ -212,7 +224,9 @@
             return;
         }
         if (!isPlainObject(style)) return;
-        for (const [key, value] of Object.entries(style)) {
+        for (const key in style) {
+            if (!hasOwn.call(style, key)) continue;
+            const value = style[key];
             if (value === false || value === null || value === undefined) {
                 if (isUpdate) {
                     if (key.includes('-')) el.style.removeProperty(key);
@@ -547,8 +561,9 @@
             if (!isPlainObject(map)) return;
             const entries = [];
             let hasAdditions = false;
-            for (const [type, spec] of Object.entries(map)) {
-                if (!type) continue;
+            for (const type in map) {
+                if (!type || !hasOwn.call(map, type)) continue;
+                const spec = map[type];
                 const handler = typeof spec === 'function' ? spec : (spec && spec.handler);
                 const options = typeof spec === 'function' ? undefined : (spec && spec.options);
                 const listener = typeof handler === 'function' ? handler : null;
@@ -566,9 +581,11 @@
             if (!isPlainObject(map)) return;
             const entries = [];
             let hasAdditions = false;
-            for (const [rawKey, spec] of Object.entries(map)) {
+            for (const rawKey in map) {
+                if (!hasOwn.call(map, rawKey)) continue;
                 const parsed = DELEGATE_KEY_RE.exec(rawKey);
                 if (!parsed) continue;
+                const spec = map[rawKey];
                 const type = parsed[1];
                 const selector = parsed[2].trim();
                 const normKey = `${type} ${selector}`;
@@ -626,8 +643,9 @@
                 applyStyles(el, props.style, isUpdate);
             }
 
-            for (const [k, val] of Object.entries(props)) {
-                if (RESERVED_KEYS[k] || (isUpdate && k === 'target')) continue;
+            for (const k in props) {
+                if (!hasOwn.call(props, k) || RESERVED_KEYS[k] || (isUpdate && k === 'target')) continue;
+                const val = props[k];
                 if (DOM_PROPS[k]) {
                     if (val !== undefined) el[k] = Boolean(val);
                     continue;
@@ -770,6 +788,7 @@
                         const keptSet = new Set();
                         const ordered = [];
                         const newlyCreated = [];
+                        let reusedCount = 0;
                         let warnedDup = false;
                         const isStale = () => metaMap.get(target) !== parentMeta || parentMeta.renderGen !== gen;
                         const cleanupNew = () => {
@@ -796,9 +815,11 @@
 
                                 if (existing && !isDuplicate && itemUpdate) {
                                     nextMap.set(k, existing);
+                                    const isNewKeep = !keptSet.has(existing);
                                     keptSet.add(existing);
                                     try { itemUpdate(item, i); }
                                     catch (err) { console.error('[mw] error in update:', err); }
+                                    if (isNewKeep && existing.parentNode === target) reusedCount++;
                                     ordered.push(existing);
                                 } else {
                                     const res = createFn(item, i);
@@ -822,16 +843,18 @@
                             throw err;
                         }
 
-                        const existingChildren = Array.from(target.childNodes);
-                        for (let i = existingChildren.length - 1; i >= 0; i--) {
-                            const child = existingChildren[i];
-                            if (!keptSet.has(child)) {
-                                cleanupSubtree(child);
-                                if (isStale()) {
-                                    cleanupNew();
-                                    return [];
+                        if (reusedCount < target.childNodes.length) {
+                            const existingChildren = Array.from(target.childNodes);
+                            for (let i = existingChildren.length - 1; i >= 0; i--) {
+                                const child = existingChildren[i];
+                                if (!keptSet.has(child)) {
+                                    cleanupSubtree(child);
+                                    if (isStale()) {
+                                        cleanupNew();
+                                        return [];
+                                    }
+                                    if (child.parentNode === target) target.removeChild(child);
                                 }
-                                if (child.parentNode === target) target.removeChild(child);
                             }
                         }
 
@@ -874,7 +897,8 @@
                     meta.renderGen = (meta.renderGen || 0) + 1;
                 }
                 cleanupDescendants(target, null);
-                while (target.firstChild) target.removeChild(target.firstChild);
+                if (target.replaceChildren) target.replaceChildren();
+                else while (target.firstChild) target.removeChild(target.firstChild);
             },
 
             destroy(opt) {
