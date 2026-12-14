@@ -10,7 +10,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 - **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`)
 - **Fast keyed lists**: Longest Increasing Subsequence (LIS) minimal DOM moves with `{ el, update }` reuse
 - **Tiny footprint**: `mwoya.min.js` is **5.01 KB gzipped** (13.27 KB minified)
-- **Optional explicit store**: `plugins/mwoya.store.js` (**2.49 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
+- **Optional explicit store**: `plugins/mwoya.store.js` (**1.74 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
 - **TypeScript & AI-ready**: Full CJS + ESM `.d.ts`/`.d.mts` definitions and `llms.txt` quick reference included
 
 ## CDN (Zero Build)
@@ -128,10 +128,10 @@ mw.use({ plugin: mwoyaStore });
 | `mwoya.min.js` | 13.27 KB | 5.01 KB | Browser Global / CJS (minified) |
 | `mwoya.mjs` | 36.27 KB | 7.47 KB | ES Module |
 | `mwoya.min.mjs` | 13.56 KB | 5.16 KB | ES Module (minified) |
-| `plugins/mwoya.store.js` | 18.71 KB | 3.72 KB | Browser Global / CJS (source) |
-| `plugins/mwoya.store.min.js` | 7.30 KB | 2.49 KB | Browser Global / CJS (minified) |
-| `plugins/mwoya.store.mjs` | 19.11 KB | 3.89 KB | ES Module |
-| `plugins/mwoya.store.min.mjs` | 7.46 KB | 2.57 KB | ES Module (minified) |
+| `plugins/mwoya.store.js` | 12.58 KB | 2.75 KB | Browser Global / CJS (source) |
+| `plugins/mwoya.store.min.js` | 4.33 KB | 1.74 KB | Browser Global / CJS (minified) |
+| `plugins/mwoya.store.mjs` | 12.97 KB | 2.93 KB | ES Module |
+| `plugins/mwoya.store.min.mjs` | 4.49 KB | 1.81 KB | ES Module (minified) |
 
 Regenerate artifacts, print SRI (`sha384`) hashes, and run all tests & type checks:
 
@@ -178,9 +178,9 @@ mwoya.js/
 
 ## Optional Store Plugin (`plugins/mwoya.store.js`)
 
-- `mw.store.create({ initial, maxReentrancy? })` — Create a store with a deep-cloned initial snapshot including `Date`, `RegExp`, `Map`, `Set`, `ArrayBuffer`, and typed arrays (default re-entrancy guard: `100`).
+- `mw.store.create({ initial, maxReentrancy? })` — Create a store with a cloned initial snapshot via `structuredClone` (with shallow fallback for non-cloneable values; default re-entrancy guard: `100`).
 - `store.get()` — Read current state.
-- `store.set(patchOrUpdater)` — Shallow-merge plain objects (no-op when values are identical, `__proto__` guarded) or run `(prev) => next`; batches synchronous updates into one microtask.
+- `store.set(patchOrUpdater)` — Shallow-merge plain objects (no-op when values are identical) or run `(prev) => next`; batches synchronous updates into one microtask.
 - `store.flush()` — Synchronously drain pending notifications including re-entrant updates.
 - `store.subscribe(fn, { immediate? })` — Subscribe to state changes; returns `unsubscribe()`.
 - `store.watch(selector, fn, { immediate?, equal?, abortable? })` — Subscribe to a selected slice with default `shallowEqual`; pass `abortable: true` to receive a 4th `AbortSignal` argument that aborts previous in-flight work on re-trigger, `unsubscribe()`, or `destroy()`.

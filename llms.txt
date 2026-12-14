@@ -131,7 +131,7 @@ function Panel(store) {
 
 ## 5. Official Plugin: `mwoya.store.js` (Optional Zero-Magic Store)
 
-Separate file (`plugins/mwoya.store.js` + `plugins/mwoya.store.d.ts`, ~2.49 KB gzipped minified / ~3.72 KB unminified). Register via `mw.use({ plugin: mwoyaStore })` to add `mw.store`.
+Separate file (`plugins/mwoya.store.js` + `plugins/mwoya.store.d.ts`, ~1.74 KB gzipped minified / ~2.75 KB unminified). Register via `mw.use({ plugin: mwoyaStore })` to add `mw.store`.
 
 - `const store = mw.store.create({ initial, maxReentrancy? })` — Creates a store with an initial snapshot. Re-entrant `set()` calls inside listeners are supported and guarded by a default max depth of `100` (configurable via `maxReentrancy`; avoid `Infinity` unless intentional, as it disables the infinite-loop guard).
 - `store.get()` — Returns current state.

@@ -63,150 +63,15 @@ const _mwoyaModule = { exports: {} };
         return true;
     }
 
-    function cloneInitial(v, seen) {
+    function cloneValue(v) {
         if (v === null || typeof v !== 'object') return v;
-        const map = seen || new WeakMap();
-        if (map.has(v)) return map.get(v);
-        if (v instanceof Date) return new Date(v.getTime());
-        if (v instanceof RegExp) return new RegExp(v.source, v.flags);
-        if (v instanceof ArrayBuffer) {
-            const copy = v.slice(0);
-            map.set(v, copy);
-            return copy;
+        if (typeof structuredClone === 'function') {
+            try {
+                return structuredClone(v);
+            } catch (_) {}
         }
-        if (ArrayBuffer.isView(v)) {
-            const bufCopy = v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength);
-            const copy = (typeof Buffer !== 'undefined' && typeof Buffer.isBuffer === 'function' && Buffer.isBuffer(v))
-                ? Buffer.from(bufCopy)
-                : (v instanceof DataView
-                    ? new DataView(bufCopy)
-                    : new v.constructor(bufCopy));
-            map.set(v, copy);
-            return copy;
-        }
-        if (v instanceof Map) {
-            const m = new Map();
-            map.set(v, m);
-            v.forEach((val, key) => m.set(cloneInitial(key, map), cloneInitial(val, map)));
-            return m;
-        }
-        if (v instanceof Set) {
-            const s = new Set();
-            map.set(v, s);
-            v.forEach((val) => s.add(cloneInitial(val, map)));
-            return s;
-        }
-        if (Array.isArray(v)) {
-            const arr = [];
-            map.set(v, arr);
-            for (let i = 0; i < v.length; i++) arr[i] = cloneInitial(v[i], map);
-            return arr;
-        }
-        if (isPlainObject(v)) {
-            const obj = Object.getPrototypeOf(v) === null ? Object.create(null) : {};
-            map.set(v, obj);
-            const keys = Object.keys(v);
-            for (let i = 0; i < keys.length; i++) {
-                const k = keys[i];
-                obj[k] = cloneInitial(v[k], map);
-            }
-            return obj;
-        }
-        return v;
-    }
-
-    function deepEqual(a, b, seen) {
-        if (Object.is(a, b)) return true;
-        if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
-        if (a instanceof Date || b instanceof Date) {
-            return (a instanceof Date) && (b instanceof Date) && Object.is(a.getTime(), b.getTime());
-        }
-        if (a instanceof RegExp || b instanceof RegExp) {
-            return (a instanceof RegExp) && (b instanceof RegExp) && a.source === b.source && a.flags === b.flags;
-        }
-        if (ArrayBuffer.isView(a) || ArrayBuffer.isView(b)) {
-            if (!ArrayBuffer.isView(a) || !ArrayBuffer.isView(b)) return false;
-            if (a.constructor !== b.constructor || a.byteLength !== b.byteLength) return false;
-            const va = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
-            const vb = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
-            for (let i = 0; i < va.length; i++) {
-                if (va[i] !== vb[i]) return false;
-            }
-            return true;
-        }
-        if (a instanceof ArrayBuffer || b instanceof ArrayBuffer) {
-            if (!(a instanceof ArrayBuffer) || !(b instanceof ArrayBuffer) || a.byteLength !== b.byteLength) return false;
-            const va = new Uint8Array(a);
-            const vb = new Uint8Array(b);
-            for (let i = 0; i < va.length; i++) {
-                if (va[i] !== vb[i]) return false;
-            }
-            return true;
-        }
-        const map = seen || new Map();
-        if (map.get(a) === b) return true;
-        map.set(a, b);
-        if (a instanceof Set || b instanceof Set) {
-            if (!(a instanceof Set) || !(b instanceof Set) || a.size !== b.size) return false;
-            const matched = new Set();
-            for (const v of a) {
-                if (b.has(v) && !matched.has(v)) {
-                    matched.add(v);
-                    continue;
-                }
-                let found = false;
-                for (const bv of b) {
-                    if (!matched.has(bv) && deepEqual(v, bv, new Map(map))) {
-                        matched.add(bv);
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) return false;
-            }
-            return true;
-        }
-        if (a instanceof Map || b instanceof Map) {
-            if (!(a instanceof Map) || !(b instanceof Map) || a.size !== b.size) return false;
-            const matched = new Set();
-            for (const [k, v] of a) {
-                if (b.has(k) && !matched.has(k) && deepEqual(v, b.get(k), new Map(map))) {
-                    matched.add(k);
-                    continue;
-                }
-                let found = false;
-                for (const [bk, bv] of b) {
-                    if (!matched.has(bk)) {
-                        const branchSeen = new Map(map);
-                        if (deepEqual(k, bk, branchSeen) && deepEqual(v, bv, branchSeen)) {
-                            matched.add(bk);
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-                if (!found) return false;
-            }
-            return true;
-        }
-        if (Array.isArray(a) || Array.isArray(b)) {
-            if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-            for (let i = 0; i < a.length; i++) {
-                if (!deepEqual(a[i], b[i], map)) return false;
-            }
-            return true;
-        }
-        if (isPlainObject(a) && isPlainObject(b)) {
-            const keysA = Object.keys(a);
-            const keysB = Object.keys(b);
-            if (keysA.length !== keysB.length) return false;
-            for (let i = 0; i < keysA.length; i++) {
-                const k = keysA[i];
-                if (!hasOwn.call(b, k) || !deepEqual(a[k], b[k], map)) return false;
-            }
-            return true;
-        }
-        return false;
+        if (Array.isArray(v)) return v.slice();
+        return isPlainObject(v) ? Object.assign({}, v) : v;
     }
 
     function createStore(opt) {
@@ -214,8 +79,8 @@ const _mwoyaModule = { exports: {} };
             throw new Error('[mw.store] create() requires an object with an "initial" property');
         }
 
-        const initialSnapshot = cloneInitial(opt.initial);
-        let state = cloneInitial(opt.initial);
+        const initialSnapshot = cloneValue(opt.initial);
+        let state = cloneValue(opt.initial);
         let lastNotifiedState = state;
         const MAX_REENTRANCY = (typeof opt.maxReentrancy === 'number' && opt.maxReentrancy >= 0) ? opt.maxReentrancy : 100;
         const UNSET = {};
@@ -323,24 +188,13 @@ const _mwoyaModule = { exports: {} };
                     let changed = false;
                     for (let i = 0; i < keys.length; i++) {
                         const k = keys[i];
-                        if (k === '__proto__') continue;
                         if (!hasOwn.call(state, k) || !Object.is(state[k], patchOrUpdater[k])) {
                             changed = true;
                             break;
                         }
                     }
                     if (!changed) return state;
-                    next = Object.assign(Object.getPrototypeOf(state) === null ? Object.create(null) : {}, state);
-                    for (let i = 0; i < keys.length; i++) {
-                        const k = keys[i];
-                        if (k === '__proto__') continue;
-                        Object.defineProperty(next, k, {
-                            value: patchOrUpdater[k],
-                            enumerable: true,
-                            writable: true,
-                            configurable: true
-                        });
-                    }
+                    next = Object.assign({}, state, patchOrUpdater);
                 } else {
                     next = patchOrUpdater;
                 }
@@ -426,8 +280,7 @@ const _mwoyaModule = { exports: {} };
 
             reset() {
                 if (destroyed) return state;
-                if (deepEqual(state, initialSnapshot)) return state;
-                state = cloneInitial(initialSnapshot);
+                state = cloneValue(initialSnapshot);
                 scheduleFlush();
                 return state;
             },

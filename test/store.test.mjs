@@ -109,7 +109,7 @@ describe('mwoya.store.js plugin', () => {
     assert.deepEqual(calls, [0, 5]);
   });
 
-  it('deep-clones initial state for reset() and skips no-op resets', () => {
+  it('deep-clones initial state for reset()', () => {
     const initial = { items: [1, 2], created: new Date('2026-01-01T00:00:00Z'), set: new Set(['a']) };
     const store = inst.store.create({ initial });
     initial.items.push(999);
@@ -117,10 +117,6 @@ describe('mwoya.store.js plugin', () => {
 
     let notifications = 0;
     store.subscribe(() => { notifications += 1; });
-
-    store.reset();
-    store.flush();
-    assert.equal(notifications, 0);
 
     store.set({ items: [3] });
     store.flush();
@@ -130,6 +126,8 @@ describe('mwoya.store.js plugin', () => {
     store.flush();
     assert.equal(notifications, 2);
     assert.deepEqual(store.get().items, [1, 2]);
+    assert.equal(store.get().created.getTime(), new Date('2026-01-01T00:00:00Z').getTime());
+    assert.ok(store.get().set.has('a'));
   });
 
   it('guards against infinite re-entrant set() loops via maxReentrancy', () => {
@@ -218,31 +216,27 @@ describe('mwoya.store.js plugin', () => {
     store.destroy();
   });
 
-  it('deep-clones TypedArray, DataView, ArrayBuffer, and Node Buffer for reset() equality', () => {
+  it('clones binary buffers via structuredClone and falls back cleanly when initial holds functions', () => {
     const ab = new ArrayBuffer(4);
     new Uint8Array(ab).set([1, 2, 3, 4]);
     const u8 = new Uint8Array([10, 20, 30]);
-    const buf = Buffer.from([7, 8, 9]);
-    const store = inst.store.create({ initial: { ab, u8, buf } });
+    const store = inst.store.create({ initial: { ab, u8 } });
 
-    // Mutate external references after store creation; snapshot must stay intact
     new Uint8Array(ab)[0] = 99;
     u8[0] = 99;
-    buf[0] = 99;
 
     const next = store.reset();
     assert.deepEqual(Array.from(new Uint8Array(next.ab)), [1, 2, 3, 4]);
     assert.deepEqual(Array.from(next.u8), [10, 20, 30]);
-    assert.ok(Buffer.isBuffer(next.buf));
-    assert.deepEqual(Array.from(next.buf), [7, 8, 9]);
-
-    // Second reset with identical binary contents should be a no-op
-    let calls = 0;
-    store.subscribe(() => { calls++; });
-    store.reset();
-    store.flush();
-    assert.equal(calls, 0);
     store.destroy();
+
+    const fn = () => 42;
+    const fnStore = inst.store.create({ initial: { count: 1, fn } });
+    fnStore.set({ count: 2 });
+    fnStore.reset();
+    assert.equal(fnStore.get().count, 1);
+    assert.equal(fnStore.get().fn, fn);
+    fnStore.destroy();
   });
 
   it('does not poison derive() cache when compute throws and guards abort-triggered unsubscribe', () => {
