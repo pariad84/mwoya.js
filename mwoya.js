@@ -280,7 +280,11 @@
                 } else if (kind === 'file') {
                     result[key] = el.files;
                 } else if (kind === 'select-multiple') {
-                    result[key] = Array.from(el.selectedOptions, (o) => o.value);
+                    const out = [];
+                    for (let i = 0; i < el.options.length; i++) {
+                        if (el.options[i].selected) out.push(el.options[i].value);
+                    }
+                    result[key] = out;
                 } else {
                     let val = el.value;
                     if (coerce && el.tagName === 'INPUT' && (el.type === 'number' || el.type === 'range')) {
@@ -302,13 +306,14 @@
             const values = opt && opt.values;
             if (!values) return target;
             const { entries, checkboxCounts } = collectDataControls(target);
+            const setCache = Object.create(null);
+            const getValSet = (key, val) => setCache[key] || (setCache[key] = new Set(Array.isArray(val) ? val.map(String) : []));
             for (const [el, key, kind] of entries) {
                 if (!hasOwn.call(values, key) || values[key] === undefined) continue;
                 const val = values[key];
                 if (kind === 'checkbox') {
                     if (checkboxCounts[key] > 1 || Array.isArray(val)) {
-                        const arr = Array.isArray(val) ? val.map(String) : [];
-                        el.checked = arr.includes(String(el.value));
+                        el.checked = getValSet(key, val).has(String(el.value));
                     } else {
                         el.checked = Boolean(val);
                     }
@@ -317,9 +322,9 @@
                 } else if (kind === 'file') {
                     continue;
                 } else if (kind === 'select-multiple') {
-                    const arr = Array.isArray(val) ? val.map(String) : [];
-                    for (const o of Array.from(el.options)) {
-                        o.selected = arr.includes(o.value);
+                    const set = getValSet(key, val);
+                    for (let i = 0; i < el.options.length; i++) {
+                        el.options[i].selected = set.has(el.options[i].value);
                     }
                 } else {
                     el.value = (val === null) ? '' : String(val);
@@ -765,6 +770,7 @@
                         const keptSet = new Set();
                         const ordered = [];
                         const newlyCreated = [];
+                        let warnedDup = false;
                         const isStale = () => metaMap.get(target) !== parentMeta || parentMeta.renderGen !== gen;
                         const cleanupNew = () => {
                             for (let j = newlyCreated.length - 1; j >= 0; j--) {
@@ -780,6 +786,10 @@
                                     : (item != null ? item[keySpec] : i);
                                 const k = String(rawKey);
                                 const isDuplicate = nextMap.has(k);
+                                if (isDuplicate && !warnedDup) {
+                                    warnedDup = true;
+                                    console.warn(`[mw] duplicate key "${k}" in render()`);
+                                }
                                 const existing = oldMap.get(k);
                                 const itemMeta = existing && metaMap.get(existing);
                                 const itemUpdate = itemMeta && itemMeta.itemUpdate;

@@ -357,6 +357,26 @@ describe('mwoya.js core', () => {
       });
       assert.deepEqual(log, ['direct-cleaned', 'ancestor-cleaned']);
     });
+
+    it('warns once per render when duplicate keys are passed to keyed render()', () => {
+      const ul = inst.h({ tag: 'ul' });
+      const warns = [];
+      const origWarn = console.warn;
+      console.warn = (...args) => warns.push(args.join(' '));
+      try {
+        inst.render({
+          target: ul,
+          items: [{ id: 1 }, { id: 1 }, { id: 1 }],
+          key: 'id',
+          create: (it) => inst.h({ tag: 'li', text: String(it.id) })
+        });
+      } finally {
+        console.warn = origWarn;
+      }
+      assert.equal(ul.children.length, 3);
+      assert.equal(warns.length, 1);
+      assert.ok(warns[0].includes('duplicate key "1"'));
+    });
   });
 
   describe('delegate, ref cleanup, and plugin ctx.addCleanup', () => {
@@ -435,6 +455,16 @@ describe('mwoya.js core', () => {
             ],
             value: 'admin'
           }),
+          inst.h({
+            tag: 'select',
+            name: 'skills',
+            multiple: true,
+            children: [
+              inst.h({ tag: 'option', value: 'js', text: 'JS', selected: true }),
+              inst.h({ tag: 'option', value: 'css', text: 'CSS' }),
+              inst.h({ tag: 'option', value: 'svg', text: 'SVG', selected: true })
+            ]
+          }),
           inst.h({ tag: 'textarea', name: 'note', value: 'memo' })
         ]
       });
@@ -449,15 +479,17 @@ describe('mwoya.js core', () => {
         tags: ['js'],
         mode: 'b',
         role: 'admin',
+        skills: ['js', 'svg'],
         note: 'memo'
       });
 
       inst.data.set({
         target: form,
-        values: { title: 'Updated', qty: 9, tags: ['dom'], mode: 'a', note: 'edited' }
+        values: { title: 'Updated', qty: 9, tags: ['dom'], mode: 'a', skills: ['css'], note: 'edited' }
       });
       assert.equal(inst.data.get({ target: form, coerce: true }).title, 'Updated');
       assert.deepEqual(inst.data.get({ target: form }).tags, ['dom']);
+      assert.deepEqual(inst.data.get({ target: form }).skills, ['css']);
       assert.equal(inst.data.get({ target: form }).note, 'edited');
 
       inst.data.clear({ target: form });
@@ -465,6 +497,7 @@ describe('mwoya.js core', () => {
       assert.equal(cleared.title, '');
       assert.equal(cleared.token, 'sec', 'hidden input preserved by default');
       assert.equal(cleared.role, 'user', 'select resets to first option');
+      assert.deepEqual(cleared.skills, []);
       assert.equal(cleared.note, '');
 
       inst.data.clear({ target: form, includeHidden: true });
