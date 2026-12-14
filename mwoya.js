@@ -29,8 +29,8 @@
     };
 
     const URL_ATTRS = toMap('href src action formaction xlink:href');
-    const DOM_PROPS = toMap('checked selected multiple indeterminate');
-    const BOOL_ATTRS = toMap('disabled hidden readonly required open autofocus autoplay controls loop muted novalidate reversed formnovalidate defer async ismap inert nomodule playsinline');
+    const DOM_PROPS = toMap('checked selected multiple indeterminate muted');
+    const BOOL_ATTRS = toMap('disabled hidden readonly required open autofocus autoplay controls loop novalidate reversed formnovalidate defer async ismap inert nomodule playsinline');
     const ENUM_BOOL_ATTRS = toMap('draggable spellcheck contenteditable');
     const RESERVED_KEYS = toMap('tag class classToggle style text children value event delegate ref items create key empty');
     const IGNORED_INPUT_TYPES = toMap('button submit reset image');
@@ -530,7 +530,16 @@
 
             invalidateParent(parent);
 
-            cleanupDescendants(parent, retained);
+            const token = {};
+            activeClears.set(parent, token);
+            let alive = false;
+            try {
+                cleanupDescendants(parent, retained);
+                alive = activeClears.get(parent) === token;
+            } finally {
+                if (activeClears.get(parent) === token) activeClears.delete(parent);
+            }
+            if (!alive) return;
 
             const heldDirect = new Set();
             for (const r of retained) {
@@ -635,7 +644,6 @@
             const hasChildren = props.children !== undefined;
             const hasText = props.text !== undefined && props.text !== null && props.text !== false;
             let fastTextNode = null;
-            let textSuperseded = false;
             if (isUpdate && !hasChildren && props.text !== undefined) {
                 const meta = metaMap.get(el);
                 const hasKeyed = Boolean(meta && meta.keyedNodes && meta.keyedNodes.size > 0);
@@ -643,7 +651,7 @@
                 if (hasText && !hasKeyed && (!first || (first.nodeType === 3 && !first.nextSibling))) {
                     fastTextNode = first;
                 } else if (!clearTarget(el)) {
-                    textSuperseded = true;
+                    return;
                 }
             }
 
@@ -672,7 +680,7 @@
             if (hasChildren) {
                 const combined = hasText ? [String(props.text), props.children] : props.children;
                 reconcileChildren(el, combined, isUpdate);
-            } else if (hasText && !textSuperseded) {
+            } else if (hasText) {
                 const nextText = String(props.text);
                 if (fastTextNode) {
                     if (fastTextNode.nodeValue !== nextText) fastTextNode.nodeValue = nextText;
@@ -689,38 +697,38 @@
             if (props.event !== undefined) applyEventMap(el, props.event, isUpdate, 'eventOffs', false);
             if (props.delegate !== undefined) applyEventMap(el, props.delegate, isUpdate, 'delegateOffs', true);
             if (props.ref !== undefined) {
-                const prevMeta = metaMap.get(el);
-                if (prevMeta && prevMeta.refCleanup) {
-                    const prevCleanup = prevMeta.refCleanup;
-                    prevMeta.refCleanup = null;
-                    const idx = prevMeta.cleanups.indexOf(prevCleanup);
-                    if (idx !== -1) prevMeta.cleanups.splice(idx, 1);
-                    try {
-                        prevCleanup(el);
-                    } catch (err) {
-                        console.error('[mw] ref cleanup error:', err);
+                const refToken = {};
+                activeRefs.set(el, refToken);
+                let cleanup;
+                try {
+                    const prevMeta = metaMap.get(el);
+                    if (prevMeta && prevMeta.refCleanup) {
+                        const prevCleanup = prevMeta.refCleanup;
+                        prevMeta.refCleanup = null;
+                        const idx = prevMeta.cleanups.indexOf(prevCleanup);
+                        if (idx !== -1) prevMeta.cleanups.splice(idx, 1);
+                        try {
+                            prevCleanup(el);
+                        } catch (err) {
+                            console.error('[mw] ref cleanup error:', err);
+                        }
                     }
-                }
-                if (typeof props.ref === 'function') {
-                    const refToken = {};
-                    activeRefs.set(el, refToken);
-                    let cleanup;
-                    try {
+                    if (activeRefs.get(el) === refToken && typeof props.ref === 'function') {
                         cleanup = props.ref(el);
-                    } finally {
-                        const alive = activeRefs.get(el) === refToken;
-                        if (alive) activeRefs.delete(el);
-                        if (typeof cleanup === 'function') {
-                            if (alive) {
-                                const meta = ensureMeta(el);
-                                meta.refCleanup = cleanup;
-                                meta.cleanups.push(cleanup);
-                            } else {
-                                try {
-                                    cleanup(el);
-                                } catch (err) {
-                                    console.error('[mw] ref cleanup error:', err);
-                                }
+                    }
+                } finally {
+                    const alive = activeRefs.get(el) === refToken;
+                    if (alive) activeRefs.delete(el);
+                    if (typeof cleanup === 'function') {
+                        if (alive) {
+                            const meta = ensureMeta(el);
+                            meta.refCleanup = cleanup;
+                            meta.cleanups.push(cleanup);
+                        } else {
+                            try {
+                                cleanup(el);
+                            } catch (err) {
+                                console.error('[mw] ref cleanup error:', err);
                             }
                         }
                     }

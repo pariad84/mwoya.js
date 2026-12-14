@@ -481,6 +481,57 @@ describe('mwoya.js core', () => {
       assert.equal(box3.firstChild, fresh3);
       assert.deepEqual(staleCleaned, ['x']);
     });
+
+    it('sets muted as a DOM property and guards retained reconcileChildren, applyProps, and prevCleanup re-entrancy', () => {
+      // 1) video.muted DOM property
+      const video = inst.h({ tag: 'video', muted: true });
+      assert.equal(video.muted, true);
+      inst.render({ target: video, muted: false });
+      assert.equal(video.muted, false);
+
+      // 2) reconcileChildren with retained.size > 0 + re-entrant render in removed child's cleanup
+      const container = inst.h({ tag: 'div' });
+      const kept = inst.h({ tag: 'span', text: 'kept' });
+      const override = inst.h({ tag: 'p', text: 'override' });
+      const drop = inst.h({
+        tag: 'em',
+        ref: () => () => inst.render({ target: container, children: [override] })
+      });
+      container.append(kept, drop);
+      inst.render({ target: container, children: [kept] });
+      assert.equal(container.childNodes.length, 1);
+      assert.equal(container.firstChild, override);
+
+      // 3) applyProps early return prevents class/ref mixing when text clear is superseded
+      const box = inst.h({ tag: 'div' });
+      let outerRefRan = false;
+      box.appendChild(inst.h({
+        tag: 'span',
+        ref: () => () => inst.render({ target: box, class: 'inner', text: 'inner' })
+      }));
+      inst.render({ target: box, class: 'outer', text: 'outer', ref: () => { outerRefRan = true; } });
+      assert.equal(box.className, 'inner');
+      assert.equal(box.textContent, 'inner');
+      assert.equal(outerRefRan, false);
+
+      // 4) prevCleanup re-entrant ref replacement skips stale outer ref
+      const log = [];
+      const target = inst.h({
+        tag: 'div',
+        ref: (el) => () => {
+          inst.render({ target: el, ref: () => () => log.push('inner-cleanup') });
+        }
+      });
+      inst.render({
+        target,
+        ref: () => {
+          log.push('outer-ref-should-not-run');
+          return () => log.push('outer-cleanup');
+        }
+      });
+      inst.render({ target, ref: null });
+      assert.deepEqual(log, ['inner-cleanup']);
+    });
   });
 
   describe('delegate, ref cleanup, and plugin ctx.addCleanup', () => {
