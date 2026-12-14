@@ -9,7 +9,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
 - **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`)
 - **Fast keyed lists**: Longest Increasing Subsequence (LIS) minimal DOM moves with `{ el, update }` reuse
-- **Tiny footprint**: `mwoya.min.js` is **5.01 KB gzipped** (13.27 KB minified)
+- **Tiny footprint**: `mwoya.min.js` is **5.07 KB gzipped** (13.50 KB minified)
 - **Optional explicit store**: `plugins/mwoya.store.js` (**1.74 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
 - **TypeScript & AI-ready**: Full CJS + ESM `.d.ts`/`.d.mts` definitions and `llms.txt` quick reference included
 
@@ -124,10 +124,10 @@ mw.use({ plugin: mwoyaStore });
 
 | File | Raw | Gzip | Format |
 |---|---:|---:|---|
-| `mwoya.js` | 35.88 KB | 7.29 KB | Browser Global / CJS (source) |
-| `mwoya.min.js` | 13.27 KB | 5.01 KB | Browser Global / CJS (minified) |
-| `mwoya.mjs` | 36.27 KB | 7.47 KB | ES Module |
-| `mwoya.min.mjs` | 13.56 KB | 5.16 KB | ES Module (minified) |
+| `mwoya.js` | 36.31 KB | 7.32 KB | Browser Global / CJS (source) |
+| `mwoya.min.js` | 13.50 KB | 5.07 KB | Browser Global / CJS (minified) |
+| `mwoya.mjs` | 36.70 KB | 7.51 KB | ES Module |
+| `mwoya.min.mjs` | 13.79 KB | 5.21 KB | ES Module (minified) |
 | `plugins/mwoya.store.js` | 12.58 KB | 2.75 KB | Browser Global / CJS (source) |
 | `plugins/mwoya.store.min.js` | 4.33 KB | 1.74 KB | Browser Global / CJS (minified) |
 | `plugins/mwoya.store.mjs` | 12.97 KB | 2.93 KB | ES Module |

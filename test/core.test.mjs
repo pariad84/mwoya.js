@@ -264,6 +264,26 @@ describe('mwoya.js core', () => {
 
       assert.equal(rolledBack, 2);
     });
+
+    it('lifts retained grandchild nodes out of removed wrappers while running wrapper cleanup', () => {
+      const log = [];
+      const kept = inst.h({ tag: 'span', text: 'kept', ref: () => () => log.push('kept') });
+      const sibling = inst.h({ tag: 'em', text: 'drop', ref: () => () => log.push('sibling') });
+      const wrapper = inst.h({
+        tag: 'div',
+        ref: () => () => log.push('wrapper'),
+        children: [kept, sibling]
+      });
+      const root = inst.h({ tag: 'section', children: [wrapper] });
+
+      inst.render({ target: root, children: [kept] });
+      assert.equal(root.childNodes.length, 1);
+      assert.equal(root.firstChild, kept);
+      assert.deepEqual(log, ['sibling', 'wrapper']);
+
+      inst.destroy({ target: root });
+      assert.deepEqual(log, ['sibling', 'wrapper', 'kept']);
+    });
   });
 
   describe('delegate, ref cleanup, and plugin ctx.addCleanup', () => {

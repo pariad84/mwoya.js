@@ -1,6 +1,6 @@
 # mwoya.js v2.0.0 — LLM / Developer Quick Reference
 
-Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~5.01 KB gzipped minified / ~7.29 KB unminified).
+Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~5.07 KB gzipped minified / ~7.32 KB unminified).
 Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.exports` in CommonJS), `mwoya.mjs` / `mwoya.min.mjs` (ES Modules with default + named exports).
 
 ## 1. Public API (10 functions + `mw.version`)

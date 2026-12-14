@@ -96,6 +96,13 @@ const _mwoyaModule = { exports: {} };
     }
 
     function placeByLis(parent, ordered) {
+        if (ordered.length === 0) return;
+        if (parent.childNodes.length === 0) {
+            const frag = document.createDocumentFragment();
+            for (let i = 0; i < ordered.length; i++) frag.appendChild(ordered[i]);
+            parent.appendChild(frag);
+            return;
+        }
         const oldIndexMap = new Map();
         for (let i = 0; i < parent.childNodes.length; i++) {
             oldIndexMap.set(parent.childNodes[i], i);
@@ -482,16 +489,20 @@ const _mwoyaModule = { exports: {} };
 
             cleanupDescendants(parent, retained);
 
+            const heldDirect = new Set();
+            for (const r of retained) {
+                if (r.parentNode === parent) continue;
+                let cur = r.parentNode;
+                while (cur && cur.parentNode !== parent) cur = cur.parentNode;
+                if (cur) heldDirect.add(cur);
+            }
+
             const existing = Array.from(parent.childNodes);
             const deferredRemovals = [];
             for (let i = 0; i < existing.length; i++) {
                 const ch = existing[i];
                 if (nextSet.has(ch)) continue;
-                let holdsRetained = false;
-                for (const r of retained) {
-                    if (ch.contains(r)) { holdsRetained = true; break; }
-                }
-                if (holdsRetained) deferredRemovals.push(ch);
+                if (heldDirect.has(ch)) deferredRemovals.push(ch);
                 else if (ch.parentNode === parent) parent.removeChild(ch);
             }
 
