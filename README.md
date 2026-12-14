@@ -13,6 +13,16 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 - **Optional explicit store**: `plugins/mwoya.store.js` (**1.74 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
 - **TypeScript & AI-ready**: Full CJS + ESM `.d.ts`/`.d.mts` definitions and `llms.txt` quick reference included
 
+## Design Principles & Non-Goals
+
+`mwoya.js` intentionally draws clear boundaries to stay tiny, predictable, and fast:
+
+- **No declarative or reactive magic**: No VDOM, signals, Proxies, template compilers, or hidden re-render cycles. You create real DOM nodes and update them explicitly (`mw.h()` for HTML, `mw.svg()` for SVG, explicit CSS units with no auto-`px`).
+- **Clean DOM via `WeakMap`**: Zero internal DOM attributes are written to your markup; listeners, `ref` cleanups, and keyed maps live in an isolated `WeakMap`.
+- **No `MutationObserver` / external DOM spying**: `mwoya.js` does not observe external `el.remove()` or `innerHTML = ''` mutations (which add overhead and break legitimate node moves). Always tear down managed nodes via `mw.destroy()`/`mw.clear()`, and isolate third-party widgets inside a dedicated container cleaned up in `ref`.
+- **Not an untrusted-JSON sanitizer**: Structural safety (`textContent` only, no `innerHTML`) plus `javascript:`/`vbscript:` URL blocking is built in, without false-positive tag/attribute blacklists (`script`, `data:`, `on*`). Sanitize untrusted inputs at the application boundary or with CSP.
+- **Minimal core over defensive bloat**: Guard real runtime hazards (re-entrant keyed renders, orphan `ref` cleanups, `O(N^2)` reconciliation) with minimal code, and avoid heavy abstractions or speculative edge-case bloat.
+
 ## CDN (Zero Build)
 
 ### Classic `<script>` (jsDelivr — GitHub tag)

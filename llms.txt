@@ -3,6 +3,14 @@
 Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero internal DOM attributes, ~5.22 KB gzipped minified / ~7.55 KB unminified).
 Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.exports` in CommonJS), `mwoya.mjs` / `mwoya.min.mjs` (ES Modules with default + named exports).
 
+## Design Principles & Non-Goals (Respect When Editing or Extending)
+
+- **Imperative & explicit**: No declarative templates, VDOM, signals, Proxies, or hidden re-renders. `mw.h()` is HTML-only; `mw.svg()` is SVG-only; never add auto-magic (`SVG` auto-detection, auto-`px`, etc.).
+- **Clean DOM via `WeakMap`**: Never stamp internal `data-*` attributes onto DOM nodes; keep lifecycle metadata in `WeakMap`.
+- **No `MutationObserver`**: Do not watch external `el.remove()` / `innerHTML` mutations. Tear down managed nodes via `mw.destroy()`/`mw.clear()`, and isolate third-party widgets inside a container cleaned up via `ref`.
+- **Not a sanitizer sandbox**: Keep `textContent`-only rendering + `javascript:`/`vbscript:` blocking on URL attrs; do not add false-positive blacklists (`BLOCKED_TAGS`, `data:`, `/^on[a-z]/i`).
+- **Lean core over defensive bloat**: Fix real bugs/bottlenecks (re-entrancy, orphan cleanups, quadratic loops) with minimal code; reject heavy speculative edge-case abstractions.
+
 ## 1. Public API (10 functions + `mw.version`)
 
 - `mw.h(spec)` — Create an HTML element (`document.createElement`). Always use `mw.svg()` for SVG elements.
