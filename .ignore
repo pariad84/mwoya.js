@@ -1,0 +1,10 @@
+# Exclude auto-generated build artifacts from code search (rg / IDE search)
+# so searches only hit source files (mwoya.js, plugins/mwoya.store.js).
+# NOTE: These files remain tracked in git and are regenerated via `npm run build`.
+/mwoya.mjs
+/mwoya.min.js
+/mwoya.min.mjs
+/plugins/mwoya.store.mjs
+/plugins/mwoya.store.min.js
+/plugins/mwoya.store.min.mjs
+/package-lock.json
