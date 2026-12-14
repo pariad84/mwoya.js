@@ -26,37 +26,21 @@ const _mwoyaModule = { exports: {} };
 
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const hasOwn = Object.prototype.hasOwnProperty;
+    const toMap = (s) => {
+        const m = Object.create(null);
+        for (const k of s.split(' ')) m[k] = 1;
+        return m;
+    };
 
-    const URL_ATTRS = Object.assign(Object.create(null), {
-        href: 1, src: 1, action: 1, formaction: 1, 'xlink:href': 1
-    });
-
-    const DOM_PROPS = Object.assign(Object.create(null), {
-        checked: 1, selected: 1, multiple: 1, indeterminate: 1
-    });
-
-    const BOOL_ATTRS = Object.assign(Object.create(null), {
-        disabled: 1, hidden: 1, readonly: 1, required: 1, open: 1,
-        autofocus: 1, autoplay: 1, controls: 1, loop: 1, muted: 1,
-        novalidate: 1, reversed: 1, formnovalidate: 1, defer: 1,
-        async: 1, ismap: 1, inert: 1, nomodule: 1, playsinline: 1
-    });
-
-    const ENUM_BOOL_ATTRS = Object.assign(Object.create(null), {
-        draggable: 1, spellcheck: 1, contenteditable: 1
-    });
-
-    const RESERVED_KEYS = Object.assign(Object.create(null), {
-        tag: 1, class: 1, classToggle: 1, style: 1, text: 1,
-        children: 1, value: 1, event: 1, delegate: 1, ref: 1,
-        items: 1, create: 1, key: 1, empty: 1
-    });
+    const URL_ATTRS = toMap('href src action formaction xlink:href');
+    const DOM_PROPS = toMap('checked selected multiple indeterminate');
+    const BOOL_ATTRS = toMap('disabled hidden readonly required open autofocus autoplay controls loop muted novalidate reversed formnovalidate defer async ismap inert nomodule playsinline');
+    const ENUM_BOOL_ATTRS = toMap('draggable spellcheck contenteditable');
+    const RESERVED_KEYS = toMap('tag class classToggle style text children value event delegate ref items create key empty');
+    const IGNORED_INPUT_TYPES = toMap('button submit reset image');
 
     const DELEGATE_KEY_RE = /^\s*([^\s]+)\s+(.+)$/;
     const BIND_SELECTOR = 'input[name], select[name], textarea[name]';
-    const IGNORED_INPUT_TYPES = Object.assign(Object.create(null), {
-        button: 1, submit: 1, reset: 1, image: 1
-    });
 
     function isPlainObject(val) {
         if (val === null || typeof val !== 'object') return false;
@@ -389,7 +373,7 @@ const _mwoyaModule = { exports: {} };
                 if (kind === 'checkbox' || kind === 'radio') el.checked = false;
                 else if (kind === 'file') el.value = '';
                 else if (kind === 'select-multiple') {
-                    for (const o of Array.from(el.options)) o.selected = false;
+                    for (let i = 0; i < el.options.length; i++) el.options[i].selected = false;
                 } else if (kind === 'select') {
                     el.value = el.options.length > 0 ? el.options[0].value : '';
                 } else {
@@ -473,13 +457,21 @@ const _mwoyaModule = { exports: {} };
             cleanupEl(target);
         }
 
+        function invalidateParent(target) {
+            const meta = metaMap.get(target);
+            if (meta) {
+                if (meta.keyedNodes) meta.keyedNodes.clear();
+                meta.renderGen = (meta.renderGen || 0) + 1;
+            }
+        }
+
         function flattenChildren(child, out) {
             if (child === null || child === undefined || child === false || child === true) return;
             if (Array.isArray(child)) {
                 for (const item of child) flattenChildren(item, out);
             } else if (isDomNode(child)) {
                 if (child.nodeType === 11) {
-                    for (const node of Array.from(child.childNodes)) flattenChildren(node, out);
+                    for (let n = child.firstChild; n; n = n.nextSibling) flattenChildren(n, out);
                     return;
                 }
                 out.push(child);
@@ -519,11 +511,7 @@ const _mwoyaModule = { exports: {} };
                 return;
             }
 
-            const meta = metaMap.get(parent);
-            if (meta) {
-                if (meta.keyedNodes) meta.keyedNodes.clear();
-                meta.renderGen = (meta.renderGen || 0) + 1;
-            }
+            invalidateParent(parent);
 
             cleanupDescendants(parent, retained);
 
@@ -585,66 +573,49 @@ const _mwoyaModule = { exports: {} };
             }
         }
 
-        function applyEvents(el, map, isUpdate) {
+        function applyEventMap(el, map, isUpdate, storeKey, isDelegate) {
             if (map === null || map === false) {
-                if (isUpdate) clearListeners(el, 'eventOffs');
-                return;
-            }
-            if (!isPlainObject(map)) return;
-            const entries = [];
-            let hasAdditions = false;
-            for (const type in map) {
-                if (!type || !hasOwn.call(map, type)) continue;
-                const spec = map[type];
-                const handler = typeof spec === 'function' ? spec : (spec && spec.handler);
-                const options = typeof spec === 'function' ? undefined : (spec && spec.options);
-                const listener = typeof handler === 'function' ? handler : null;
-                if (listener) hasAdditions = true;
-                entries.push([type, type, listener, options]);
-            }
-            syncListeners(el, 'eventOffs', entries, hasAdditions);
-        }
-
-        function applyDelegates(el, map, isUpdate) {
-            if (map === null || map === false) {
-                if (isUpdate) clearListeners(el, 'delegateOffs');
+                if (isUpdate) clearListeners(el, storeKey);
                 return;
             }
             if (!isPlainObject(map)) return;
             const entries = [];
             let hasAdditions = false;
             for (const rawKey in map) {
-                if (!hasOwn.call(map, rawKey)) continue;
-                const parsed = DELEGATE_KEY_RE.exec(rawKey);
-                if (!parsed) continue;
+                if (!rawKey || !hasOwn.call(map, rawKey)) continue;
+                let key = rawKey;
+                let type = rawKey;
+                let selector = null;
+                if (isDelegate) {
+                    const parsed = DELEGATE_KEY_RE.exec(rawKey);
+                    if (!parsed) continue;
+                    type = parsed[1];
+                    selector = parsed[2].trim();
+                    key = `${type} ${selector}`;
+                }
                 const spec = map[rawKey];
-                const type = parsed[1];
-                const selector = parsed[2].trim();
-                const normKey = `${type} ${selector}`;
                 const handler = typeof spec === 'function' ? spec : (spec && spec.handler);
                 const options = typeof spec === 'function' ? undefined : (spec && spec.options);
                 let listener = null;
                 if (typeof handler === 'function') {
                     hasAdditions = true;
-                    listener = (e) => {
+                    listener = isDelegate ? (e) => {
                         const origin = e && e.target;
                         const start = origin && (origin.closest ? origin : origin.parentElement);
                         if (!start) return;
                         const matched = start.closest(selector);
-                        if (matched && el.contains(matched)) {
-                            handler.call(matched, e, matched);
-                        }
-                    };
+                        if (matched && el.contains(matched)) handler.call(matched, e, matched);
+                    } : handler;
                 }
-                entries.push([normKey, type, listener, options]);
+                entries.push([key, type, listener, options]);
             }
-            syncListeners(el, 'delegateOffs', entries, hasAdditions);
+            syncListeners(el, storeKey, entries, hasAdditions);
         }
 
         function applyProps(el, props, isUpdate) {
             if (!props) return;
 
-            const hasChildren = hasOwn.call(props, 'children') && props.children !== undefined;
+            const hasChildren = props.children !== undefined;
             const hasText = props.text !== undefined && props.text !== null && props.text !== false;
             let fastTextNode = null;
             if (isUpdate && !hasChildren && props.text !== undefined) {
@@ -667,13 +638,8 @@ const _mwoyaModule = { exports: {} };
                     else if (el.hasAttribute('class')) el.removeAttribute('class');
                 }
             }
-            if (hasOwn.call(props, 'classToggle') && props.classToggle !== undefined
-                && props.classToggle !== null && props.classToggle !== false) {
-                applyClassToggle(el, props.classToggle);
-            }
-            if (hasOwn.call(props, 'style') && props.style !== undefined) {
-                applyStyles(el, props.style, isUpdate);
-            }
+            if (props.classToggle) applyClassToggle(el, props.classToggle);
+            if (props.style !== undefined) applyStyles(el, props.style, isUpdate);
 
             for (const k in props) {
                 if (!hasOwn.call(props, k) || RESERVED_KEYS[k] || (isUpdate && k === 'target')) continue;
@@ -702,13 +668,9 @@ const _mwoyaModule = { exports: {} };
                     if (el.value !== nextVal) el.value = nextVal;
                 }
             }
-            if (hasOwn.call(props, 'event') && props.event !== undefined) {
-                applyEvents(el, props.event, isUpdate);
-            }
-            if (hasOwn.call(props, 'delegate') && props.delegate !== undefined) {
-                applyDelegates(el, props.delegate, isUpdate);
-            }
-            if (hasOwn.call(props, 'ref') && props.ref !== undefined) {
+            if (props.event !== undefined) applyEventMap(el, props.event, isUpdate, 'eventOffs', false);
+            if (props.delegate !== undefined) applyEventMap(el, props.delegate, isUpdate, 'delegateOffs', true);
+            if (props.ref !== undefined) {
                 const prevMeta = metaMap.get(el);
                 if (prevMeta && prevMeta.refCleanup) {
                     const prevCleanup = prevMeta.refCleanup;
@@ -782,7 +744,7 @@ const _mwoyaModule = { exports: {} };
                 if (!isPlainObject(opt)) return undefined;
                 const target = opt.target;
 
-                if (hasOwn.call(opt, 'items') && opt.items !== undefined) {
+                if (opt.items !== undefined) {
                     if (!validateTarget(target, 'render')) return [];
 
                     const rawItems = opt.items;
@@ -915,11 +877,7 @@ const _mwoyaModule = { exports: {} };
             clear(opt) {
                 const target = opt && opt.target;
                 if (!validateTarget(target, 'clear')) return;
-                const meta = metaMap.get(target);
-                if (meta) {
-                    if (meta.keyedNodes) meta.keyedNodes.clear();
-                    meta.renderGen = (meta.renderGen || 0) + 1;
-                }
+                invalidateParent(target);
                 cleanupDescendants(target, null);
                 if (target.replaceChildren) target.replaceChildren();
                 else while (target.firstChild) target.removeChild(target.firstChild);
