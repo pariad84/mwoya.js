@@ -417,6 +417,70 @@ describe('mwoya.js core', () => {
       }
       assert.equal(createdById.size, 6);
     });
+
+    it('converts URL attribute values to string once to prevent TOCTOU bypass', () => {
+      let calls = 0;
+      const tricky = {
+        toString() {
+          calls += 1;
+          return calls === 1 ? 'https://safe.test' : 'javascript:alert(1)';
+        }
+      };
+      const a = inst.h({ tag: 'a', href: tricky });
+      assert.equal(calls, 1);
+      assert.equal(a.getAttribute('href'), 'https://safe.test');
+    });
+
+    it('preserves re-entrant render() content triggered inside mw.clear(), render({ text }), and unkeyed render()', () => {
+      // 1) mw.clear() with re-entrant render({ children })
+      const box = inst.h({ tag: 'div' });
+      const log = [];
+      const fresh = inst.h({ tag: 'p', text: 'fresh', ref: () => () => log.push('fresh-cleaned') });
+      const old = inst.h({
+        tag: 'span',
+        text: 'old',
+        ref: () => () => {
+          log.push('old-cleaned');
+          inst.render({ target: box, children: fresh });
+        }
+      });
+      box.appendChild(old);
+
+      inst.clear({ target: box });
+      assert.equal(box.childNodes.length, 1);
+      assert.equal(box.firstChild, fresh);
+      assert.deepEqual(log, ['old-cleaned']);
+
+      inst.destroy({ target: box });
+      assert.deepEqual(log, ['old-cleaned', 'fresh-cleaned']);
+
+      // 2) mw.render({ target, text }) with re-entrant render({ children })
+      const box2 = inst.h({ tag: 'div' });
+      const fresh2 = inst.h({ tag: 'b', text: 'kept' });
+      box2.appendChild(inst.h({
+        tag: 'span',
+        ref: () => () => inst.render({ target: box2, children: fresh2 })
+      }));
+      inst.render({ target: box2, text: 'stale-text' });
+      assert.equal(box2.firstChild, fresh2);
+
+      // 3) Unkeyed render({ items }) with re-entrant render({ children })
+      const box3 = inst.h({ tag: 'div' });
+      const staleCleaned = [];
+      const fresh3 = inst.h({ tag: 'em', text: 'winner' });
+      box3.appendChild(inst.h({
+        tag: 'span',
+        ref: () => () => inst.render({ target: box3, children: fresh3 })
+      }));
+      inst.render({
+        target: box3,
+        items: ['x'],
+        create: (x) => inst.h({ tag: 'i', text: x, ref: () => () => staleCleaned.push(x) })
+      });
+      assert.equal(box3.childNodes.length, 1);
+      assert.equal(box3.firstChild, fresh3);
+      assert.deepEqual(staleCleaned, ['x']);
+    });
   });
 
   describe('delegate, ref cleanup, and plugin ctx.addCleanup', () => {

@@ -196,8 +196,8 @@
         if (el.classList.length === 0) el.removeAttribute('class');
     }
 
-    function isUnsafeUrl(value) {
-        const normalized = String(value).replace(/[\u0000-\u001F\u007F\s]+/g, '').toLowerCase();
+    function isUnsafeUrl(str) {
+        const normalized = str.replace(/[\u0000-\u001F\u007F\s]+/g, '').toLowerCase();
         return normalized.startsWith('javascript:') || normalized.startsWith('vbscript:');
     }
 
@@ -219,12 +219,13 @@
             }
             return;
         }
-        if (URL_ATTRS[lowerKey] && isUnsafeUrl(value)) {
+        const str = String(value);
+        if (URL_ATTRS[lowerKey] && isUnsafeUrl(str)) {
             console.warn(`[mw] blocked unsafe URL in "${key}"`);
             if (isUpdate) el.removeAttribute(key);
             return;
         }
-        el.setAttribute(key, String(value));
+        el.setAttribute(key, str);
     }
 
     function applyStyles(el, style, isUpdate) {
@@ -388,6 +389,7 @@
         const mw = {};
         const metaMap = new WeakMap();
         const activeRefs = new Map();
+        const activeClears = new Map();
 
         function ensureMeta(el) {
             let meta = metaMap.get(el);
@@ -406,6 +408,7 @@
         function cleanupEl(el) {
             if (!el) return;
             activeRefs.delete(el);
+            if (activeClears.size) activeClears.delete(el);
             const meta = metaMap.get(el);
             if (!meta) return;
             metaMap.delete(el);
@@ -461,6 +464,25 @@
             }
         }
 
+        function clearTarget(target) {
+            const token = {};
+            activeClears.set(target, token);
+            invalidateParent(target);
+            let alive = false;
+            try {
+                cleanupDescendants(target, null);
+                alive = activeClears.get(target) === token;
+                if (alive) {
+                    activeClears.delete(target);
+                    if (target.replaceChildren) target.replaceChildren();
+                    else while (target.firstChild) target.removeChild(target.firstChild);
+                }
+            } finally {
+                if (activeClears.get(target) === token) activeClears.delete(target);
+            }
+            return alive;
+        }
+
         function flattenChildren(child, out) {
             if (child === null || child === undefined || child === false || child === true) return;
             if (Array.isArray(child)) {
@@ -501,8 +523,7 @@
             }
 
             if (retained.size === 0) {
-                mw.clear({ target: parent });
-                if (nextNodes.length === 0) return;
+                if (!clearTarget(parent) || nextNodes.length === 0) return;
                 insertRange(parent, nextNodes, 0, nextNodes.length - 1, null);
                 return;
             }
@@ -614,14 +635,15 @@
             const hasChildren = props.children !== undefined;
             const hasText = props.text !== undefined && props.text !== null && props.text !== false;
             let fastTextNode = null;
+            let textSuperseded = false;
             if (isUpdate && !hasChildren && props.text !== undefined) {
                 const meta = metaMap.get(el);
                 const hasKeyed = Boolean(meta && meta.keyedNodes && meta.keyedNodes.size > 0);
                 const first = el.firstChild;
                 if (hasText && !hasKeyed && (!first || (first.nodeType === 3 && !first.nextSibling))) {
                     fastTextNode = first;
-                } else {
-                    mw.clear({ target: el });
+                } else if (!clearTarget(el)) {
+                    textSuperseded = true;
                 }
             }
 
@@ -650,7 +672,7 @@
             if (hasChildren) {
                 const combined = hasText ? [String(props.text), props.children] : props.children;
                 reconcileChildren(el, combined, isUpdate);
-            } else if (hasText) {
+            } else if (hasText && !textSuperseded) {
                 const nextText = String(props.text);
                 if (fastTextNode) {
                     if (fastTextNode.nodeValue !== nextText) fastTextNode.nodeValue = nextText;
@@ -742,6 +764,7 @@
 
                 if (opt.items !== undefined) {
                     if (!validateTarget(target, 'render')) return [];
+                    if (activeClears.size) activeClears.delete(target);
 
                     const rawItems = opt.items;
                     const list = rawItems == null ? [] : (Array.isArray(rawItems) ? rawItems : Array.from(rawItems));
@@ -860,12 +883,18 @@
                         }
                         throw err;
                     }
-                    mw.clear({ target });
+                    if (!clearTarget(target)) {
+                        for (let j = created.length - 1; j >= 0; j--) cleanupSubtree(created[j]);
+                        return [];
+                    }
                     if (frag.firstChild) target.appendChild(frag);
                     return created;
                 }
 
                 if (!validateTarget(target, 'render')) return target;
+                if (activeClears.size && (opt.children !== undefined || opt.text !== undefined)) {
+                    activeClears.delete(target);
+                }
                 applyProps(target, opt, true);
                 return target;
             },
@@ -873,10 +902,7 @@
             clear(opt) {
                 const target = opt && opt.target;
                 if (!validateTarget(target, 'clear')) return;
-                invalidateParent(target);
-                cleanupDescendants(target, null);
-                if (target.replaceChildren) target.replaceChildren();
-                else while (target.firstChild) target.removeChild(target.firstChild);
+                clearTarget(target);
             },
 
             destroy(opt) {
