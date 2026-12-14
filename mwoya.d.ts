@@ -207,6 +207,7 @@ declare namespace mw {
     items: readonly T[] | Iterable<T> | null;
     key: (keyof T & string) | ((item: T, index: number) => string | number);
     create: (item: T, index: number) => MwKeyedItemResult<T, E> | E;
+    /** Fallback content when `items` is empty. Pass a factory `() => mw.h(...)` if the fallback has `event`/`delegate`/`ref` so listeners are recreated across empty -> populated -> empty transitions. */
     empty?: MwChild | (() => MwChild);
   }
 
@@ -215,6 +216,7 @@ declare namespace mw {
     items: readonly T[] | Iterable<T> | null;
     key?: undefined;
     create: (item: T, index: number) => E | MwKeyedItemResult<T, E>;
+    /** Fallback content when `items` is empty. Pass a factory `() => mw.h(...)` if the fallback has `event`/`delegate`/`ref` so listeners are recreated across empty -> populated -> empty transitions. */
     empty?: MwChild | (() => MwChild);
   }
 

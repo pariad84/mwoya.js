@@ -284,6 +284,79 @@ describe('mwoya.js core', () => {
       inst.destroy({ target: root });
       assert.deepEqual(log, ['sibling', 'wrapper', 'kept']);
     });
+
+    it('prevents stale outer keyed render() from overwriting a re-entrant inner render()', () => {
+      const ul = inst.h({ tag: 'ul' });
+      const cleaned = [];
+      let triggered = false;
+
+      const makeRow = (item) => {
+        const el = inst.h({
+          tag: 'li',
+          text: item.label,
+          ref: () => () => cleaned.push(item.label)
+        });
+        return {
+          el,
+          update: (next) => {
+            el.textContent = next.label;
+            if (!triggered && next.label === 'A-stale') {
+              triggered = true;
+              inst.render({
+                target: ul,
+                items: [{ id: 1, label: 'A-latest' }, { id: 3, label: 'C-latest' }],
+                key: 'id',
+                create: makeRow
+              });
+            }
+          }
+        };
+      };
+
+      inst.render({ target: ul, items: [{ id: 1, label: 'A-init' }], key: 'id', create: makeRow });
+      inst.render({
+        target: ul,
+        items: [{ id: 1, label: 'A-stale' }, { id: 2, label: 'B-stale' }],
+        key: 'id',
+        create: makeRow
+      });
+
+      assert.deepEqual(
+        Array.from(ul.children).map((n) => n.textContent),
+        ['A-latest', 'C-latest']
+      );
+      assert.deepEqual(cleaned, []);
+
+      inst.destroy({ target: ul });
+      assert.deepEqual(cleaned, ['A-init', 'C-latest']);
+    });
+
+    it('immediately runs returned ref cleanup if element is destroyed or cleared during ref()', () => {
+      const log = [];
+
+      // Case 1: direct mw.destroy during ref()
+      inst.h({
+        tag: 'div',
+        ref: (el) => {
+          inst.destroy({ target: el });
+          return () => log.push('direct-cleaned');
+        }
+      });
+      assert.deepEqual(log, ['direct-cleaned']);
+
+      // Case 2: ancestor mw.clear during ref()
+      const parent = inst.h({ tag: 'section' });
+      const child = inst.h({ tag: 'span' });
+      parent.appendChild(child);
+      inst.render({
+        target: child,
+        ref: () => {
+          inst.clear({ target: parent });
+          return () => log.push('ancestor-cleaned');
+        }
+      });
+      assert.deepEqual(log, ['direct-cleaned', 'ancestor-cleaned']);
+    });
   });
 
   describe('delegate, ref cleanup, and plugin ctx.addCleanup', () => {

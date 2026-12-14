@@ -379,6 +379,7 @@ const _mwoyaModule = { exports: {} };
     function createInstance() {
         const mw = {};
         const metaMap = new WeakMap();
+        const activeRefs = new Map();
 
         function ensureMeta(el) {
             let meta = metaMap.get(el);
@@ -390,7 +391,9 @@ const _mwoyaModule = { exports: {} };
         }
 
         function cleanupEl(el) {
-            const meta = el && metaMap.get(el);
+            if (!el) return;
+            activeRefs.delete(el);
+            const meta = metaMap.get(el);
             if (!meta) return;
             metaMap.delete(el);
             for (const fn of meta.cleanups.slice()) {
@@ -415,7 +418,7 @@ const _mwoyaModule = { exports: {} };
             }
             while (stack.length > 0) {
                 const node = stack.pop();
-                if (metaMap.has(node)) order.push(node);
+                if (metaMap.has(node) || activeRefs.has(node)) order.push(node);
                 let child = node.firstChild;
                 while (child) {
                     if (child.nodeType === 1 && !(retained && retained.has(child))) {
@@ -485,7 +488,10 @@ const _mwoyaModule = { exports: {} };
             }
 
             const meta = metaMap.get(parent);
-            if (meta && meta.keyedNodes) meta.keyedNodes.clear();
+            if (meta) {
+                if (meta.keyedNodes) meta.keyedNodes.clear();
+                meta.renderGen = (meta.renderGen || 0) + 1;
+            }
 
             cleanupDescendants(parent, retained);
 
@@ -685,11 +691,27 @@ const _mwoyaModule = { exports: {} };
                     }
                 }
                 if (typeof props.ref === 'function') {
-                    const cleanup = props.ref(el);
-                    if (typeof cleanup === 'function') {
-                        const meta = ensureMeta(el);
-                        meta.refCleanup = cleanup;
-                        meta.cleanups.push(cleanup);
+                    const refToken = {};
+                    activeRefs.set(el, refToken);
+                    let cleanup;
+                    try {
+                        cleanup = props.ref(el);
+                    } finally {
+                        const alive = activeRefs.get(el) === refToken;
+                        if (alive) activeRefs.delete(el);
+                        if (typeof cleanup === 'function') {
+                            if (alive) {
+                                const meta = ensureMeta(el);
+                                meta.refCleanup = cleanup;
+                                meta.cleanups.push(cleanup);
+                            } else {
+                                try {
+                                    cleanup(el);
+                                } catch (err) {
+                                    console.error('[mw] ref cleanup error:', err);
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -751,6 +773,8 @@ const _mwoyaModule = { exports: {} };
 
                     if (keySpec) {
                         const parentMeta = ensureMeta(target);
+                        const gen = (parentMeta.renderGen || 0) + 1;
+                        parentMeta.renderGen = gen;
                         const prevMap = parentMeta.keyedNodes;
                         const oldMap = new Map();
                         if (prevMap) {
@@ -765,6 +789,12 @@ const _mwoyaModule = { exports: {} };
                         const keptSet = new Set();
                         const ordered = [];
                         const newlyCreated = [];
+                        const isStale = () => metaMap.get(target) !== parentMeta || parentMeta.renderGen !== gen;
+                        const cleanupNew = () => {
+                            for (let j = newlyCreated.length - 1; j >= 0; j--) {
+                                if (newlyCreated[j].parentNode !== target) cleanupSubtree(newlyCreated[j]);
+                            }
+                        };
 
                         try {
                             for (let i = 0; i < list.length; i++) {
@@ -795,11 +825,14 @@ const _mwoyaModule = { exports: {} };
                                     keptSet.add(el);
                                     ordered.push(el);
                                 }
+
+                                if (isStale()) {
+                                    cleanupNew();
+                                    return [];
+                                }
                             }
                         } catch (err) {
-                            for (let j = newlyCreated.length - 1; j >= 0; j--) {
-                                cleanupSubtree(newlyCreated[j]);
-                            }
+                            cleanupNew();
                             throw err;
                         }
 
@@ -808,6 +841,10 @@ const _mwoyaModule = { exports: {} };
                             const child = existingChildren[i];
                             if (!keptSet.has(child)) {
                                 cleanupSubtree(child);
+                                if (isStale()) {
+                                    cleanupNew();
+                                    return [];
+                                }
                                 if (child.parentNode === target) target.removeChild(child);
                             }
                         }
@@ -846,7 +883,10 @@ const _mwoyaModule = { exports: {} };
                 const target = opt && opt.target;
                 if (!validateTarget(target, 'clear')) return;
                 const meta = metaMap.get(target);
-                if (meta && meta.keyedNodes) meta.keyedNodes.clear();
+                if (meta) {
+                    if (meta.keyedNodes) meta.keyedNodes.clear();
+                    meta.renderGen = (meta.renderGen || 0) + 1;
+                }
                 cleanupDescendants(target, null);
                 while (target.firstChild) target.removeChild(target.firstChild);
             },
