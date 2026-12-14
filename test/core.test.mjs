@@ -377,6 +377,46 @@ describe('mwoya.js core', () => {
       assert.equal(warns.length, 1);
       assert.ok(warns[0].includes('duplicate key "1"'));
     });
+
+    it('preserves node identity across append, prepend, middle insert, swap, and reverse', () => {
+      const ul = inst.h({ tag: 'ul' });
+      const createdById = new Map();
+      const create = (id) => {
+        const el = inst.h({ tag: 'li', text: id });
+        createdById.set(id, el);
+        return { el, update: () => {} };
+      };
+      const order = () => Array.from(ul.children).map((n) => n.textContent);
+
+      inst.render({ target: ul, items: ['B', 'C'], key: (x) => x, create });
+      assert.deepEqual(order(), ['B', 'C']);
+
+      // Append (prefix fast path)
+      inst.render({ target: ul, items: ['B', 'C', 'D', 'E'], key: (x) => x, create });
+      assert.deepEqual(order(), ['B', 'C', 'D', 'E']);
+
+      // Prepend (suffix fast path)
+      inst.render({ target: ul, items: ['A', 'B', 'C', 'D', 'E'], key: (x) => x, create });
+      assert.deepEqual(order(), ['A', 'B', 'C', 'D', 'E']);
+
+      // Middle insert (prefix + suffix meet)
+      inst.render({ target: ul, items: ['A', 'B', 'X', 'C', 'D', 'E'], key: (x) => x, create });
+      assert.deepEqual(order(), ['A', 'B', 'X', 'C', 'D', 'E']);
+
+      // Middle swap (narrowed LIS)
+      inst.render({ target: ul, items: ['A', 'B', 'C', 'X', 'D', 'E'], key: (x) => x, create });
+      assert.deepEqual(order(), ['A', 'B', 'C', 'X', 'D', 'E']);
+
+      // Full reverse (full LIS)
+      inst.render({ target: ul, items: ['E', 'D', 'X', 'C', 'B', 'A'], key: (x) => x, create });
+      assert.deepEqual(order(), ['E', 'D', 'X', 'C', 'B', 'A']);
+
+      // All original DOM nodes reused
+      for (const [id, el] of createdById) {
+        assert.equal(el.parentNode, ul, `node ${id} still attached`);
+      }
+      assert.equal(createdById.size, 6);
+    });
   });
 
   describe('delegate, ref cleanup, and plugin ctx.addCleanup', () => {

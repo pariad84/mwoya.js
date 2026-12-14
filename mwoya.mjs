@@ -94,39 +94,68 @@ const _mwoyaModule = { exports: {} };
         return lis;
     }
 
+    function insertRange(parent, ordered, start, end, refNode) {
+        if (start === end) {
+            parent.insertBefore(ordered[start], refNode);
+            return;
+        }
+        const frag = document.createDocumentFragment();
+        for (let i = start; i <= end; i++) frag.appendChild(ordered[i]);
+        parent.insertBefore(frag, refNode);
+    }
+
     function placeByLis(parent, ordered) {
         const len = ordered.length;
         if (len === 0) return;
-        let cur = parent.firstChild;
-        if (!cur) {
-            const frag = document.createDocumentFragment();
-            for (let i = 0; i < len; i++) frag.appendChild(ordered[i]);
-            parent.appendChild(frag);
+        let startCur = parent.firstChild;
+        if (!startCur) {
+            insertRange(parent, ordered, 0, len - 1, null);
             return;
         }
 
-        let match = 0;
-        while (cur && match < len && cur === ordered[match]) {
-            cur = cur.nextSibling;
-            match++;
+        let start = 0;
+        while (startCur && start < len && startCur === ordered[start]) {
+            startCur = startCur.nextSibling;
+            start++;
         }
-        if (match === len && !cur) return;
+        if (start === len && !startCur) return;
+        if (!startCur) {
+            insertRange(parent, ordered, start, len - 1, null);
+            return;
+        }
+
+        let end = len - 1;
+        let endCur = parent.lastChild;
+        while (end >= start && endCur && endCur === ordered[end]) {
+            const hitStart = endCur === startCur;
+            endCur = endCur.previousSibling;
+            end--;
+            if (hitStart) {
+                if (start <= end) insertRange(parent, ordered, start, end, ordered[end + 1]);
+                return;
+            }
+        }
+
+        const anchor = end + 1 < len ? ordered[end + 1] : null;
+        if (start > end) return;
 
         const oldIndexMap = new Map();
-        for (let n = parent.firstChild, idx = 0; n; n = n.nextSibling, idx++) {
+        for (let n = startCur, idx = 0; n; n = n.nextSibling, idx++) {
             oldIndexMap.set(n, idx);
+            if (n === endCur) break;
         }
-        const seq = new Array(len);
-        for (let i = 0; i < len; i++) {
-            const idx = oldIndexMap.get(ordered[i]);
+        const midLen = end - start + 1;
+        const seq = new Array(midLen);
+        for (let i = 0; i < midLen; i++) {
+            const idx = oldIndexMap.get(ordered[start + i]);
             seq[i] = idx !== undefined ? idx : -1;
         }
         const lis = computeLisDesc(seq);
 
-        let refNode = null;
+        let refNode = anchor;
         let lisPtr = 0;
-        for (let i = len - 1; i >= 0; i--) {
-            const node = ordered[i];
+        for (let i = midLen - 1; i >= 0; i--) {
+            const node = ordered[start + i];
             if (lisPtr < lis.length && lis[lisPtr] === i) {
                 lisPtr++;
             } else if (node.parentNode !== parent || node.nextSibling !== refNode) {
@@ -389,12 +418,19 @@ const _mwoyaModule = { exports: {} };
             return meta;
         }
 
+        function detachListeners(el, map) {
+            map.forEach((rec) => el.removeEventListener(rec[0], rec[1], rec[2]));
+            map.clear();
+        }
+
         function cleanupEl(el) {
             if (!el) return;
             activeRefs.delete(el);
             const meta = metaMap.get(el);
             if (!meta) return;
             metaMap.delete(el);
+            if (meta.eventOffs) detachListeners(el, meta.eventOffs);
+            if (meta.delegateOffs) detachListeners(el, meta.delegateOffs);
             for (const fn of meta.cleanups.slice()) {
                 try {
                     fn(el);
@@ -462,9 +498,7 @@ const _mwoyaModule = { exports: {} };
 
             if (!isUpdate) {
                 if (nextNodes.length === 0) return;
-                const frag = document.createDocumentFragment();
-                for (let i = 0; i < nextNodes.length; i++) frag.appendChild(nextNodes[i]);
-                parent.appendChild(frag);
+                insertRange(parent, nextNodes, 0, nextNodes.length - 1, null);
                 return;
             }
 
@@ -472,7 +506,8 @@ const _mwoyaModule = { exports: {} };
             const nextSet = new Set(nextNodes);
             for (let i = 0; i < nextNodes.length; i++) {
                 const node = nextNodes[i];
-                if (node !== parent && parent.contains(node)) {
+                const p = node.parentNode;
+                if (p === parent || (p !== null && node !== parent && parent.contains(node))) {
                     retained.add(node);
                 }
             }
@@ -480,9 +515,7 @@ const _mwoyaModule = { exports: {} };
             if (retained.size === 0) {
                 mw.clear({ target: parent });
                 if (nextNodes.length === 0) return;
-                const frag = document.createDocumentFragment();
-                for (let i = 0; i < nextNodes.length; i++) frag.appendChild(nextNodes[i]);
-                parent.appendChild(frag);
+                insertRange(parent, nextNodes, 0, nextNodes.length - 1, null);
                 return;
             }
 
@@ -502,57 +535,52 @@ const _mwoyaModule = { exports: {} };
                 if (cur) heldDirect.add(cur);
             }
 
-            const existing = Array.from(parent.childNodes);
             const deferredRemovals = [];
-            for (let i = 0; i < existing.length; i++) {
-                const ch = existing[i];
-                if (nextSet.has(ch)) continue;
-                if (heldDirect.has(ch)) deferredRemovals.push(ch);
-                else if (ch.parentNode === parent) parent.removeChild(ch);
+            let ch = parent.lastChild;
+            while (ch) {
+                const prev = ch.previousSibling;
+                if (!nextSet.has(ch)) {
+                    if (heldDirect.has(ch)) deferredRemovals.push(ch);
+                    else parent.removeChild(ch);
+                }
+                ch = prev;
             }
 
             placeByLis(parent, nextNodes);
 
             for (let i = 0; i < deferredRemovals.length; i++) {
-                const ch = deferredRemovals[i];
-                if (ch.parentNode === parent && !nextSet.has(ch)) {
-                    parent.removeChild(ch);
+                const d = deferredRemovals[i];
+                if (d.parentNode === parent && !nextSet.has(d)) {
+                    parent.removeChild(d);
                 }
             }
         }
 
         function clearListeners(el, storeKey) {
             const existing = metaMap.get(el);
-            if (existing && existing[storeKey]) {
-                existing[storeKey].forEach((off) => off());
-                existing[storeKey].clear();
-            }
+            if (existing && existing[storeKey]) detachListeners(el, existing[storeKey]);
         }
 
         function syncListeners(el, storeKey, entries, hasAdditions) {
             if (entries.length === 0) return;
             const meta = hasAdditions ? ensureMeta(el) : metaMap.get(el);
             if (!meta) return;
-            if (!meta[storeKey]) {
+            let map = meta[storeKey];
+            if (!map) {
                 if (!hasAdditions) return;
-                const map = new Map();
+                map = new Map();
                 meta[storeKey] = map;
-                meta.cleanups.push(() => {
-                    map.forEach((off) => off());
-                    map.clear();
-                });
             }
-            const map = meta[storeKey];
             for (const [key, type, listener, options] of entries) {
-                const prevOff = map.get(key);
-                if (prevOff) {
-                    prevOff();
+                const prev = map.get(key);
+                if (prev) {
+                    el.removeEventListener(prev[0], prev[1], prev[2]);
                     map.delete(key);
                 }
                 if (listener) {
                     const capture = typeof options === 'boolean' ? options : Boolean(options && options.capture);
                     el.addEventListener(type, listener, options);
-                    map.set(key, () => el.removeEventListener(type, listener, capture));
+                    map.set(key, [type, listener, capture]);
                 }
             }
         }
@@ -779,15 +807,6 @@ const _mwoyaModule = { exports: {} };
                         const gen = (parentMeta.renderGen || 0) + 1;
                         parentMeta.renderGen = gen;
                         const prevMap = parentMeta.keyedNodes;
-                        const oldMap = new Map();
-                        if (prevMap) {
-                            prevMap.forEach((node, k) => {
-                                if (node && node.parentNode === target) {
-                                    oldMap.set(k, node);
-                                }
-                            });
-                        }
-
                         const nextMap = new Map();
                         const keptSet = new Set();
                         const ordered = [];
@@ -813,7 +832,8 @@ const _mwoyaModule = { exports: {} };
                                     warnedDup = true;
                                     console.warn(`[mw] duplicate key "${k}" in render()`);
                                 }
-                                const existing = oldMap.get(k);
+                                const cand = prevMap && prevMap.get(k);
+                                const existing = (cand && cand.parentNode === target) ? cand : null;
                                 const itemMeta = existing && metaMap.get(existing);
                                 const itemUpdate = itemMeta && itemMeta.itemUpdate;
 
