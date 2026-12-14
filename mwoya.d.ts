@@ -160,12 +160,6 @@ declare namespace mw {
     open?: boolean;
     autofocus?: boolean;
     indeterminate?: boolean;
-    /** Forces a single checkbox to be collected as an array by `mw.data.get()`. */
-    'data-mw-bind-array'?: boolean | '';
-    /** Scopes `mw.data.get/set/clear` boundaries on nested drawers/modals. */
-    'data-mw-scope'?: string;
-    /** Binds leaf elements (e.g. `<span>`, `<td>`) or controls to `mw.data.get/set/clear`. */
-    'data-mw-bind'?: string;
     /**
      * Additional HTML/SVG, `aria-*`, or `data-*` attributes.
      * Note: `javascript:` and `vbscript:` URLs in URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`)

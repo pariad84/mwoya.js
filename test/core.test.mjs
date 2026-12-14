@@ -413,7 +413,7 @@ describe('mwoya.js core', () => {
   });
 
   describe('mw.data binding', () => {
-    it('gets, sets, and clears form controls with coerce and data-mw-scope isolation', () => {
+    it('gets, sets, and clears standard named form controls with coerce', () => {
       const form = inst.h({
         tag: 'form',
         children: [
@@ -424,7 +424,6 @@ describe('mwoya.js core', () => {
           inst.h({ tag: 'input', type: 'checkbox', name: 'agree', checked: true }),
           inst.h({ tag: 'input', type: 'checkbox', name: 'tags', value: 'js', checked: true }),
           inst.h({ tag: 'input', type: 'checkbox', name: 'tags', value: 'dom', checked: false }),
-          inst.h({ tag: 'input', type: 'checkbox', name: 'singleArr', 'data-mw-bind-array': true, value: 'x', checked: true }),
           inst.h({ tag: 'input', type: 'radio', name: 'mode', value: 'a' }),
           inst.h({ tag: 'input', type: 'radio', name: 'mode', value: 'b', checked: true }),
           inst.h({
@@ -436,12 +435,7 @@ describe('mwoya.js core', () => {
             ],
             value: 'admin'
           }),
-          inst.h({ tag: 'span', 'data-mw-bind': 'status', text: 'ok' }),
-          inst.h({
-            tag: 'div',
-            'data-mw-scope': 'modal',
-            children: inst.h({ tag: 'input', type: 'text', name: 'title', value: 'Inner' })
-          })
+          inst.h({ tag: 'textarea', name: 'note', value: 'memo' })
         ]
       });
 
@@ -453,26 +447,25 @@ describe('mwoya.js core', () => {
         token: 'sec',
         agree: true,
         tags: ['js'],
-        singleArr: ['x'],
         mode: 'b',
         role: 'admin',
-        status: 'ok'
+        note: 'memo'
       });
 
       inst.data.set({
         target: form,
-        values: { title: 'Updated', qty: 9, tags: ['dom'], mode: 'a', status: 'done' }
+        values: { title: 'Updated', qty: 9, tags: ['dom'], mode: 'a', note: 'edited' }
       });
       assert.equal(inst.data.get({ target: form, coerce: true }).title, 'Updated');
       assert.deepEqual(inst.data.get({ target: form }).tags, ['dom']);
-      assert.equal(form.querySelector('[data-mw-scope="modal"] input').value, 'Inner');
+      assert.equal(inst.data.get({ target: form }).note, 'edited');
 
       inst.data.clear({ target: form });
       const cleared = inst.data.get({ target: form, coerce: true });
       assert.equal(cleared.title, '');
       assert.equal(cleared.token, 'sec', 'hidden input preserved by default');
       assert.equal(cleared.role, 'user', 'select resets to first option');
-      assert.equal(cleared.status, '');
+      assert.equal(cleared.note, '');
 
       inst.data.clear({ target: form, includeHidden: true });
       assert.equal(inst.data.get({ target: form }).token, '');

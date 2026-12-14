@@ -9,7 +9,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
 - **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`)
 - **Fast keyed lists**: Longest Increasing Subsequence (LIS) minimal DOM moves with `{ el, update }` reuse
-- **Tiny footprint**: `mwoya.min.js` is **5.22 KB gzipped** (13.91 KB minified)
+- **Tiny footprint**: `mwoya.min.js` is **5.04 KB gzipped** (13.42 KB minified)
 - **Optional explicit store**: `plugins/mwoya.store.js` (**1.74 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
 - **TypeScript & AI-ready**: Full CJS + ESM `.d.ts`/`.d.mts` definitions and `llms.txt` quick reference included
 
@@ -134,10 +134,10 @@ mw.use({ plugin: mwoyaStore });
 
 | File | Raw | Gzip | Format |
 |---|---:|---:|---|
-| `mwoya.js` | 38.07 KB | 7.55 KB | Browser Global / CJS (source) |
-| `mwoya.min.js` | 13.91 KB | 5.22 KB | Browser Global / CJS (minified) |
-| `mwoya.mjs` | 38.46 KB | 7.74 KB | ES Module |
-| `mwoya.min.mjs` | 14.20 KB | 5.36 KB | ES Module (minified) |
+| `mwoya.js` | 37.06 KB | 7.38 KB | Browser Global / CJS (source) |
+| `mwoya.min.js` | 13.42 KB | 5.04 KB | Browser Global / CJS (minified) |
+| `mwoya.mjs` | 37.45 KB | 7.56 KB | ES Module |
+| `mwoya.min.mjs` | 13.71 KB | 5.18 KB | ES Module (minified) |
 | `plugins/mwoya.store.js` | 12.58 KB | 2.75 KB | Browser Global / CJS (source) |
 | `plugins/mwoya.store.min.js` | 4.33 KB | 1.74 KB | Browser Global / CJS (minified) |
 | `plugins/mwoya.store.mjs` | 12.97 KB | 2.93 KB | ES Module |
@@ -182,7 +182,7 @@ mwoya.js/
 | `mw.render(opt)` | Patch `target` in place or render a (keyed/unkeyed) `items` list |
 | `mw.clear({ target })` | Run cleanups on managed descendants and empty `target` |
 | `mw.destroy({ target })` | Run cleanups on `target` + descendants and remove `target` |
-| `mw.data.get/set/clear` | Form & `data-mw-bind` DOM-to-data binding with `data-mw-scope` isolation |
+| `mw.data.get/set/clear` | Form-to-data binding for standard named HTML controls (`input[name]`, `select[name]`, `textarea[name]`) |
 | `mw.use({ plugin, options? })` | Register a plugin (e.g. `mwoyaStore`) |
 | `mw.createInstance()` | Create an isolated `mw` instance with its own `WeakMap` registry |
 

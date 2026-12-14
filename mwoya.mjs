@@ -25,7 +25,6 @@ const _mwoyaModule = { exports: {} };
     // =========================================================================
 
     const SVG_NS = 'http://www.w3.org/2000/svg';
-    const SCOPE_ATTR = 'data-mw-scope';
     const hasOwn = Object.prototype.hasOwnProperty;
 
     const URL_ATTRS = Object.assign(Object.create(null), {
@@ -54,7 +53,7 @@ const _mwoyaModule = { exports: {} };
     });
 
     const DELEGATE_KEY_RE = /^\s*([^\s]+)\s+(.+)$/;
-    const BIND_SELECTOR = '[data-mw-bind], input[name], select[name], textarea[name]';
+    const BIND_SELECTOR = 'input[name], select[name], textarea[name]';
     const IGNORED_INPUT_TYPES = Object.assign(Object.create(null), {
         button: 1, submit: 1, reset: 1, image: 1
     });
@@ -233,43 +232,27 @@ const _mwoyaModule = { exports: {} };
         }
     }
 
-    // --- DOM <-> Data binding ---
-
-    function isWithinScope(el, root) {
-        let cur = el;
-        while (cur && cur !== root) {
-            if (cur.hasAttribute && cur.hasAttribute(SCOPE_ATTR)) {
-                return false;
-            }
-            cur = cur.parentNode;
-        }
-        return true;
-    }
+    // --- Form <-> Data binding ---
 
     function collectDataControls(root) {
         const entries = [];
         const checkboxCounts = Object.create(null);
-        const checkboxArrayKeys = Object.create(null);
         const nodes = root.querySelectorAll(BIND_SELECTOR);
         for (let i = 0; i < nodes.length; i++) {
             const el = nodes[i];
-            if (!isWithinScope(el, root)) continue;
             if (el.tagName === 'INPUT' && IGNORED_INPUT_TYPES[el.type]) continue;
-            const key = el.getAttribute('data-mw-bind') || el.getAttribute('name');
+            const key = el.getAttribute('name');
             if (!key) continue;
             const tag = el.tagName;
             const kind = tag === 'INPUT'
                 ? (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file' ? el.type : 'value')
-                : (tag === 'SELECT' ? (el.multiple ? 'select-multiple' : 'select') : (tag === 'TEXTAREA' ? 'value' : 'text'));
+                : (tag === 'SELECT' ? (el.multiple ? 'select-multiple' : 'select') : 'value');
             entries.push([el, key, kind]);
             if (kind === 'checkbox') {
                 checkboxCounts[key] = (checkboxCounts[key] || 0) + 1;
-                if (el.hasAttribute('data-mw-bind-array')) {
-                    checkboxArrayKeys[key] = true;
-                }
             }
         }
-        return { entries, checkboxCounts, checkboxArrayKeys };
+        return { entries, checkboxCounts };
     }
 
     function validateTarget(target, apiName) {
@@ -286,10 +269,10 @@ const _mwoyaModule = { exports: {} };
             if (!validateTarget(target, 'data.get')) return {};
             const coerce = Boolean(opt && opt.coerce);
             const result = {};
-            const { entries, checkboxCounts, checkboxArrayKeys } = collectDataControls(target);
+            const { entries, checkboxCounts } = collectDataControls(target);
             for (const [el, key, kind] of entries) {
                 if (kind === 'checkbox') {
-                    if (checkboxCounts[key] > 1 || checkboxArrayKeys[key]) {
+                    if (checkboxCounts[key] > 1) {
                         if (!hasOwn.call(result, key) || !Array.isArray(result[key])) result[key] = [];
                         if (el.checked) result[key].push(el.value);
                     } else {
@@ -302,7 +285,7 @@ const _mwoyaModule = { exports: {} };
                     result[key] = el.files;
                 } else if (kind === 'select-multiple') {
                     result[key] = Array.from(el.selectedOptions, (o) => o.value);
-                } else if (kind === 'select' || kind === 'value') {
+                } else {
                     let val = el.value;
                     if (coerce && el.tagName === 'INPUT' && (el.type === 'number' || el.type === 'range')) {
                         if (val === '') val = null;
@@ -312,8 +295,6 @@ const _mwoyaModule = { exports: {} };
                         }
                     }
                     result[key] = val;
-                } else {
-                    result[key] = el.textContent;
                 }
             }
             return result;
@@ -324,12 +305,12 @@ const _mwoyaModule = { exports: {} };
             if (!validateTarget(target, 'data.set')) return target;
             const values = opt && opt.values;
             if (!values) return target;
-            const { entries, checkboxCounts, checkboxArrayKeys } = collectDataControls(target);
+            const { entries, checkboxCounts } = collectDataControls(target);
             for (const [el, key, kind] of entries) {
                 if (!hasOwn.call(values, key) || values[key] === undefined) continue;
                 const val = values[key];
                 if (kind === 'checkbox') {
-                    if (checkboxCounts[key] > 1 || checkboxArrayKeys[key] || Array.isArray(val)) {
+                    if (checkboxCounts[key] > 1 || Array.isArray(val)) {
                         const arr = Array.isArray(val) ? val.map(String) : [];
                         el.checked = arr.includes(String(el.value));
                     } else {
@@ -344,10 +325,8 @@ const _mwoyaModule = { exports: {} };
                     for (const o of Array.from(el.options)) {
                         o.selected = arr.includes(o.value);
                     }
-                } else if (kind === 'select' || kind === 'value') {
-                    el.value = (val === null) ? '' : String(val);
                 } else {
-                    el.textContent = (val === null) ? '' : String(val);
+                    el.value = (val === null) ? '' : String(val);
                 }
             }
             return target;
@@ -365,8 +344,9 @@ const _mwoyaModule = { exports: {} };
                     for (const o of Array.from(el.options)) o.selected = false;
                 } else if (kind === 'select') {
                     el.value = el.options.length > 0 ? el.options[0].value : '';
-                } else if (kind === 'value') el.value = '';
-                else el.textContent = '';
+                } else {
+                    el.value = '';
+                }
             }
             return target;
         }
