@@ -394,7 +394,7 @@
         function ensureMeta(el) {
             let meta = metaMap.get(el);
             if (!meta) {
-                meta = { cleanups: [] };
+                meta = { cleanups: null };
                 metaMap.set(el, meta);
             }
             return meta;
@@ -414,35 +414,33 @@
             metaMap.delete(el);
             if (meta.eventOffs) detachListeners(el, meta.eventOffs);
             if (meta.delegateOffs) detachListeners(el, meta.delegateOffs);
-            for (const fn of meta.cleanups.slice()) {
-                try {
-                    fn(el);
-                } catch (err) {
-                    console.error('[mw] cleanup error:', err);
+            if (meta.cleanups) {
+                for (const fn of meta.cleanups.slice()) {
+                    try {
+                        fn(el);
+                    } catch (err) {
+                        console.error('[mw] cleanup error:', err);
+                    }
                 }
             }
         }
 
         function cleanupDescendants(root, retained) {
-            if (!root) return;
+            let cur = root && root.firstElementChild;
+            if (!cur) return;
             const stack = [];
             const order = [];
-            let cur = root.firstChild;
             while (cur) {
-                if (cur.nodeType === 1 && !(retained && retained.has(cur))) {
-                    stack.push(cur);
-                }
-                cur = cur.nextSibling;
+                if (!(retained && retained.has(cur))) stack.push(cur);
+                cur = cur.nextElementSibling;
             }
             while (stack.length > 0) {
                 const node = stack.pop();
                 if (metaMap.has(node) || activeRefs.has(node)) order.push(node);
-                let child = node.firstChild;
+                let child = node.firstElementChild;
                 while (child) {
-                    if (child.nodeType === 1 && !(retained && retained.has(child))) {
-                        stack.push(child);
-                    }
-                    child = child.nextSibling;
+                    if (!(retained && retained.has(child))) stack.push(child);
+                    child = child.nextElementSibling;
                 }
             }
             for (let i = order.length - 1; i >= 0; i--) {
@@ -506,9 +504,9 @@
             const nextNodes = [];
             flattenChildren(rawChildren, nextNodes);
 
-            if (!isUpdate) {
-                if (nextNodes.length === 0) return;
-                insertRange(parent, nextNodes, 0, nextNodes.length - 1, null);
+            if (!isUpdate || !parent.firstChild) {
+                if (isUpdate) invalidateParent(parent);
+                if (nextNodes.length > 0) insertRange(parent, nextNodes, 0, nextNodes.length - 1, null);
                 return;
             }
 
@@ -570,43 +568,16 @@
             }
         }
 
-        function clearListeners(el, storeKey) {
-            const existing = metaMap.get(el);
-            if (existing && existing[storeKey]) detachListeners(el, existing[storeKey]);
-        }
-
-        function syncListeners(el, storeKey, entries, hasAdditions) {
-            if (entries.length === 0) return;
-            const meta = hasAdditions ? ensureMeta(el) : metaMap.get(el);
-            if (!meta) return;
-            let map = meta[storeKey];
-            if (!map) {
-                if (!hasAdditions) return;
-                map = new Map();
-                meta[storeKey] = map;
-            }
-            for (const [key, type, listener, options] of entries) {
-                const prev = map.get(key);
-                if (prev) {
-                    el.removeEventListener(prev[0], prev[1], prev[2]);
-                    map.delete(key);
-                }
-                if (listener) {
-                    const capture = typeof options === 'boolean' ? options : Boolean(options && options.capture);
-                    el.addEventListener(type, listener, options);
-                    map.set(key, [type, listener, capture]);
-                }
-            }
-        }
-
         function applyEventMap(el, map, isUpdate, storeKey, isDelegate) {
             if (map === null || map === false) {
-                if (isUpdate) clearListeners(el, storeKey);
+                if (isUpdate) {
+                    const existing = metaMap.get(el);
+                    if (existing && existing[storeKey]) detachListeners(el, existing[storeKey]);
+                }
                 return;
             }
             if (!isPlainObject(map)) return;
-            const entries = [];
-            let hasAdditions = false;
+            let store = null;
             for (const rawKey in map) {
                 if (!rawKey || !hasOwn.call(map, rawKey)) continue;
                 let key = rawKey;
@@ -622,20 +593,35 @@
                 const spec = map[rawKey];
                 const handler = typeof spec === 'function' ? spec : (spec && spec.handler);
                 const options = typeof spec === 'function' ? undefined : (spec && spec.options);
-                let listener = null;
-                if (typeof handler === 'function') {
-                    hasAdditions = true;
-                    listener = isDelegate ? (e) => {
+                const isFn = typeof handler === 'function';
+                if (!store) {
+                    const meta = isFn ? ensureMeta(el) : metaMap.get(el);
+                    if (!meta) continue;
+                    store = meta[storeKey];
+                    if (!store) {
+                        if (!isFn) continue;
+                        store = new Map();
+                        meta[storeKey] = store;
+                    }
+                }
+                const prev = store.get(key);
+                if (prev) {
+                    el.removeEventListener(prev[0], prev[1], prev[2]);
+                    store.delete(key);
+                }
+                if (isFn) {
+                    const listener = isDelegate ? (e) => {
                         const origin = e && e.target;
                         const start = origin && (origin.closest ? origin : origin.parentElement);
                         if (!start) return;
                         const matched = start.closest(selector);
                         if (matched && el.contains(matched)) handler.call(matched, e, matched);
                     } : handler;
+                    const capture = typeof options === 'boolean' ? options : Boolean(options && options.capture);
+                    el.addEventListener(type, listener, options);
+                    store.set(key, [type, listener, capture]);
                 }
-                entries.push([key, type, listener, options]);
             }
-            syncListeners(el, storeKey, entries, hasAdditions);
         }
 
         function applyProps(el, props, isUpdate) {
@@ -705,8 +691,10 @@
                     if (prevMeta && prevMeta.refCleanup) {
                         const prevCleanup = prevMeta.refCleanup;
                         prevMeta.refCleanup = null;
-                        const idx = prevMeta.cleanups.indexOf(prevCleanup);
-                        if (idx !== -1) prevMeta.cleanups.splice(idx, 1);
+                        if (prevMeta.cleanups) {
+                            const idx = prevMeta.cleanups.indexOf(prevCleanup);
+                            if (idx !== -1) prevMeta.cleanups.splice(idx, 1);
+                        }
                         try {
                             prevCleanup(el);
                         } catch (err) {
@@ -723,7 +711,7 @@
                         if (alive) {
                             const meta = ensureMeta(el);
                             meta.refCleanup = cleanup;
-                            meta.cleanups.push(cleanup);
+                            (meta.cleanups || (meta.cleanups = [])).push(cleanup);
                         } else {
                             try {
                                 cleanup(el);
@@ -936,13 +924,13 @@
                 return () => {};
             }
             const meta = ensureMeta(target);
-            meta.cleanups.push(fn);
+            (meta.cleanups || (meta.cleanups = [])).push(fn);
             let active = true;
             return () => {
                 if (!active) return;
                 active = false;
                 const cur = metaMap.get(target);
-                if (!cur) return;
+                if (!cur || !cur.cleanups) return;
                 const idx = cur.cleanups.indexOf(fn);
                 if (idx !== -1) cur.cleanups.splice(idx, 1);
             };
