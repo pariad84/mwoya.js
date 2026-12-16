@@ -5,11 +5,11 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 **Design philosophy**: Not a declarative framework, and no reactive magic — no virtual DOM, no signals, no Proxies, no templates, and no compiler. You create real DOM nodes, update them explicitly when you want, and keep full control over execution order.
 
 - **10 public functions**: `mw.h`, `mw.svg`, `mw.render`, `mw.clear`, `mw.destroy`, `mw.data.get/set/clear`, `mw.use`, `mw.createInstance`
-- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly (`mw.h()` for HTML, `mw.svg()` for SVG); explicit updates without hidden re-render cycles; `{ el }` component handles auto-unwrap in `children`
+- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly (`mw.h()` for HTML, `mw.svg()` for SVG); explicit updates without hidden re-render cycles; explicit `comp.el` and 1D `children` arrays (no auto-unwrapping or recursive flattening)
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
 - **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`)
 - **Fast keyed lists**: Longest Increasing Subsequence (LIS) minimal DOM moves with `{ el, update }` reuse
-- **Tiny footprint**: `mwoya.min.js` is **5.47 KB gzipped** (13.60 KB minified)
+- **Tiny footprint**: `mwoya.min.js` is **5.59 KB gzipped** (13.87 KB minified)
 - **Optional explicit store**: `plugins/mwoya.store.js` (**1.74 KB gzipped**) for microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
 - **TypeScript & AI-ready**: Full CJS + ESM `.d.ts`/`.d.mts` definitions and `llms.txt` quick reference included
 
@@ -17,7 +17,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 `mwoya.js` intentionally draws clear boundaries to stay tiny, predictable, and fast:
 
-- **No declarative or reactive magic**: No VDOM, signals, Proxies, template compilers, or hidden re-render cycles. You create real DOM nodes and update them explicitly (`mw.h()` for HTML, `mw.svg()` for SVG, explicit CSS units with no auto-`px`).
+- **No declarative or reactive magic**: No VDOM, signals, Proxies, template compilers, or hidden re-render cycles. You create real DOM nodes and update them explicitly (`mw.h()` for HTML, `mw.svg()` for SVG, explicit CSS units with no auto-`px`, explicit `comp.el` and `[...rows]` with no `{ el }` auto-unwrapping or nested-array flattening).
 - **Clean DOM via `WeakMap`**: Zero internal DOM attributes are written to your markup; listeners, `ref` cleanups, and keyed maps live in an isolated `WeakMap`.
 - **No `MutationObserver` / external DOM spying**: `mwoya.js` does not observe external `el.remove()` or `innerHTML = ''` mutations (which add overhead and break legitimate node moves). Always tear down managed nodes via `mw.destroy()`/`mw.clear()`, and isolate third-party widgets inside a dedicated container cleaned up in `ref`.
 - **Not an untrusted-JSON sanitizer**: Structural safety (`textContent` only, no `innerHTML`) plus `javascript:`/`vbscript:` URL blocking is built in, without false-positive tag/attribute blacklists (`script`, `data:`, `on*`). Sanitize untrusted inputs at the application boundary or with CSP.
@@ -177,7 +177,7 @@ mwoya.js/
 
 | Function | Purpose |
 |---|---|
-| `mw.h(spec)` | Create an HTML element (auto-unwraps `{ el }` component handles and `DocumentFragment` in `children`) |
+| `mw.h(spec)` | Create an HTML element (`children` accepts a single node/primitive or 1D array; `DocumentFragment` children are unpacked) |
 | `mw.svg(spec)` | Create an SVG-namespace element (`svg`, `path`, `circle`, `title`, etc.) |
 | `mw.render(opt)` | Patch `target` in place or render a (keyed/unkeyed) `items` list |
 | `mw.clear({ target })` | Run cleanups on managed descendants and empty `target` |

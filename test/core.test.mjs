@@ -674,27 +674,27 @@ describe('mwoya.js core', () => {
     });
   });
 
-  it('auto-unwraps { el } component handles in children without affecting raw spec warnings', () => {
+  it('rejects { el } handles, plain objects, and nested arrays in children with TypeError', () => {
     const inner = inst.h({ tag: 'span', text: 'viewer' });
     const handle = { el: inner, focusRow: () => 42 };
-    const wrap = inst.h({ tag: 'div', children: [handle] });
-    assert.equal(wrap.childNodes.length, 1);
-    assert.equal(wrap.childNodes[0], inner);
-    assert.equal(handle.focusRow(), 42);
 
-    const origWarn = console.warn;
-    let warns = 0;
-    console.warn = () => { warns++; };
-    try {
-      const bad = inst.h({ tag: 'div', children: [{ tag: 'span' }] });
-      assert.equal(bad.childNodes.length, 0);
-      assert.equal(warns, 1);
-    } finally {
-      console.warn = origWarn;
-    }
+    assert.throws(() => inst.h({ tag: 'div', children: [handle] }), TypeError);
+    assert.throws(() => inst.h({ tag: 'div', children: handle }), TypeError);
+    assert.throws(() => inst.h({ tag: 'div', children: [{ tag: 'span' }] }), TypeError);
+    assert.throws(() => inst.h({ tag: 'div', children: [[inner]] }), TypeError);
+    assert.throws(() => inst.h({ tag: 'div', text: 'hi', children: [[inner]] }), TypeError);
+
+    const rows = [inst.h({ tag: 'span', text: 'a' }), inst.h({ tag: 'span', text: 'b' })];
+    const wrap = inst.h({ tag: 'div', text: 'head ', children: [handle.el, ...rows] });
+    assert.equal(wrap.childNodes.length, 4);
+    assert.equal(wrap.childNodes[0].textContent, 'head ');
+    assert.equal(wrap.childNodes[1], inner);
+    assert.equal(wrap.childNodes[2], rows[0]);
+    assert.equal(wrap.childNodes[3], rows[1]);
+    assert.equal(handle.focusRow(), 42);
   });
 
-  it('flattens DocumentFragment children', () => {
+  it('unwraps DocumentFragment children without nesting', () => {
     const frag = document.createDocumentFragment();
     const a = inst.h({ tag: 'span', text: 'a' });
     const b = inst.h({ tag: 'span', text: 'b' });
@@ -707,7 +707,7 @@ describe('mwoya.js core', () => {
     assert.equal(wrap.childNodes[1], b);
   });
 
-  it('supports class instances implementing { el } handles in children and list create()', () => {
+  it('requires explicit .el for class components in children while supporting { el, update } in keyed list create()', () => {
     class Panel {
       constructor(label) {
         this.el = inst.h({ tag: 'span', text: label });
@@ -718,7 +718,9 @@ describe('mwoya.js core', () => {
     }
 
     const p = new Panel('hello');
-    const wrap = inst.h({ tag: 'div', children: [p] });
+    assert.throws(() => inst.h({ tag: 'div', children: [p] }), TypeError);
+
+    const wrap = inst.h({ tag: 'div', children: [p.el] });
     assert.equal(wrap.childNodes.length, 1);
     assert.equal(wrap.childNodes[0], p.el);
 

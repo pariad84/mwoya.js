@@ -25,7 +25,11 @@ mw.store.create({ initial: { ok: true } });
 void values;
 void s;
 const panel = { el: div, reset: () => {} };
+h({ tag: 'section', children: [panel.el] });
+// @ts-expect-error { el } handles are not auto-unwrapped in children
 h({ tag: 'section', children: [panel] });
+// @ts-expect-error nested arrays are not allowed in children
+h({ tag: 'section', children: [[div]] });
 const derived: () => number = s.derive((st) => st.count, (c) => c + 1);
 const unsubSig = s.watch((st) => st.count, (_n, _p, _st, sig: AbortSignal) => { void sig.aborted; }, { abortable: true });
 

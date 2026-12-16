@@ -1,11 +1,11 @@
 # mwoya.js v2.0.0 — LLM / Developer Quick Reference
 
-Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero custom DOM attributes, ~5.47 KB gzipped minified / ~8.04 KB unminified).
+Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero custom DOM attributes, ~5.59 KB gzipped minified / ~8.18 KB unminified).
 Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.exports` in CommonJS), `mwoya.mjs` / `mwoya.min.mjs` (ES Modules with default + named exports).
 
 ## Design Principles & Non-Goals (Respect When Editing or Extending)
 
-- **Imperative & explicit**: No declarative templates, VDOM, signals, Proxies, or hidden re-renders. `mw.h()` is HTML-only; `mw.svg()` is SVG-only; never add auto-magic (`SVG` auto-detection, auto-`px`, etc.).
+- **Imperative & explicit**: No declarative templates, VDOM, signals, Proxies, or hidden re-renders. `mw.h()` is HTML-only; `mw.svg()` is SVG-only; never add auto-magic (`SVG` auto-detection, auto-`px`, `{ el }` auto-unwrapping, or nested-array flattening).
 - **Clean DOM via `WeakMap`**: Never stamp internal `data-*` attributes onto DOM nodes; keep lifecycle metadata in `WeakMap`.
 - **No `MutationObserver`**: Do not watch external `el.remove()` / `innerHTML` mutations. Tear down managed nodes via `mw.destroy()`/`mw.clear()`, and isolate third-party widgets inside a container cleaned up via `ref`.
 - **Not a sanitizer sandbox**: Keep `textContent`-only rendering + `javascript:`/`vbscript:` blocking on URL attrs; do not add false-positive blacklists (`BLOCKED_TAGS`, `data:`, `/^on[a-z]/i`).
@@ -31,7 +31,7 @@ Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.expo
 - `classToggle`: `Record<string, boolean>` (toggles space-separated classes without wiping existing ones).
 - `style`: `Record<string, string|number|null|false> | string | null | false` (supports `--css-vars` via `setProperty`). **No automatic `px` suffix**: always pass units for lengths (e.g., `width: '100px'`, `padding: '12px'`), and use numbers only for unitless CSS properties (`opacity`, `zIndex`, `flex`, etc.).
 - `text`: Sets `textContent` (safe, no HTML parsing). When combined with `children`, `text` is prepended as a text node.
-- `children`: `Node | { el: Node } | string | number | boolean | null | undefined | Array` (nested arrays flattened; `{ el }` component handles auto-unwrapped; booleans/null skipped).
+- `children`: `Node | string | number | boolean | null | undefined` or a **1D array** of those items (`DocumentFragment` direct children are unpacked; booleans/null/undefined skipped). Nested arrays and plain objects (including `{ el }` component handles) throw `TypeError` — pass `comp.el` and spread arrays explicitly (`[header.el, ...rows]`).
 - `value`: Sets `.value` (safe for `input[type="file"]` clearing).
 - `event`: `{ [type]: fn | { handler, options } } | null | false`.
 - `delegate`: `{ ['event selector']: (e, matchedEl) => void | { handler, options } } | null | false`.
@@ -135,6 +135,7 @@ function Panel(store) {
 13. **Prefer `classToggle` over `class` on `render()` updates**: `class` (including object syntax `class: { active: true }`) replaces the element's entire class list and will wipe base or `delegate` selector classes (e.g. `td.c`). Use `classToggle: { active: true }` whenever updating state classes while preserving existing ones; for mutually exclusive state classes (e.g. `bg1` -> `bg2`), explicitly set the previous class to `false` (`classToggle: { bg1: false, bg2: true }`) so stale classes do not accumulate.
 14. **`target` must be a DOM Node (never a selector string)**: Passing a CSS selector string (e.g. `target: '#app'`) or non-DOM object to `render()`, `clear()`, `destroy()`, or `data.get/set/clear()` throws a `TypeError` — pass `document.querySelector('#app')`. `null`, `undefined`, and `false` (e.g. `cond && el`) safely no-op.
 15. **Use a factory function for interactive `empty` fallbacks**: Static text (`empty: 'No items'`) is fine, but if an `empty` fallback has `event`, `delegate`, or `ref` cleanups, pass a factory (`empty: () => mw.h(...)`) instead of a pre-built node. When items arrive, the previous `empty` node is cleaned up, so re-inserting the same node later would leave its listeners detached.
+16. **Pass explicit `comp.el` and flat 1D arrays in `children`**: `children` does not auto-unwrap `{ el }` component handles or recursively flatten nested arrays — both throw `TypeError`. Extract nodes explicitly (`comp.el`) and merge arrays with standard JS spread (`[header.el, ...rows]`).
 
 ## 5. Official Plugin: `mwoya.store.js` (Optional Zero-Magic Store)
 

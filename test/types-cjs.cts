@@ -41,7 +41,11 @@ mw.render({
 void circle;
 void anim;
 const handle = { el: btn, focus: () => btn.focus() };
+mw.h({ tag: 'div', children: [handle.el] });
+// @ts-expect-error { el } handles are not auto-unwrapped in children
 mw.h({ tag: 'div', children: [handle] });
+// @ts-expect-error nested arrays are not allowed in children
+mw.h({ tag: 'div', children: [[btn]] });
 
 const getDoubled: () => number = store.derive((s) => s.count, (c) => c * 2);
 const unsubAbort: () => void = store.watch(

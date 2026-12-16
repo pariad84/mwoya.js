@@ -481,28 +481,36 @@
             return alive;
         }
 
-        function flattenChildren(child, out) {
+        function pushChild(child, out) {
             if (child === null || child === undefined || child === false || child === true) return;
-            if (Array.isArray(child)) {
-                for (const item of child) flattenChildren(item, out);
-            } else if (isDomNode(child)) {
+            if (isDomNode(child)) {
                 if (child.nodeType === 11) {
-                    for (let n = child.firstChild; n; n = n.nextSibling) flattenChildren(n, out);
+                    for (let n = child.firstChild; n; n = n.nextSibling) out.push(n);
                     return;
                 }
                 out.push(child);
-            } else if (typeof child === 'object' && isDomNode(child.el)) {
-                flattenChildren(child.el, out);
             } else if (typeof child === 'string' || typeof child === 'number') {
                 out.push(document.createTextNode(String(child)));
             } else {
-                console.warn('[mw] invalid child:', child);
+                throw new TypeError(
+                    Array.isArray(child)
+                        ? '[mw] nested arrays in children are not supported; spread them explicitly (e.g. [...items])'
+                        : '[mw] invalid child: expected Node, string, number, null, undefined, or boolean (pass comp.el for component objects)'
+                );
+            }
+        }
+
+        function collectChildren(rawChildren, out) {
+            if (Array.isArray(rawChildren)) {
+                for (let i = 0; i < rawChildren.length; i++) pushChild(rawChildren[i], out);
+            } else {
+                pushChild(rawChildren, out);
             }
         }
 
         function reconcileChildren(parent, rawChildren, isUpdate) {
             const nextNodes = [];
-            flattenChildren(rawChildren, nextNodes);
+            collectChildren(rawChildren, nextNodes);
 
             if (!isUpdate || !parent.firstChild) {
                 if (isUpdate) invalidateParent(parent);
@@ -664,7 +672,9 @@
             }
 
             if (hasChildren) {
-                const combined = hasText ? [String(props.text), props.children] : props.children;
+                const combined = hasText
+                    ? (Array.isArray(props.children) ? [String(props.text), ...props.children] : [String(props.text), props.children])
+                    : props.children;
                 reconcileChildren(el, combined, isUpdate);
             } else if (hasText) {
                 const nextText = String(props.text);

@@ -10,19 +10,15 @@
  */
 
 declare namespace mw {
-  export interface MwComponentHandle<E extends Node = Node> {
-    readonly el: E;
-  }
-
-  export type MwChild =
+  export type MwChildItem =
     | Node
-    | MwComponentHandle
     | string
     | number
     | boolean
     | null
-    | undefined
-    | readonly MwChild[];
+    | undefined;
+
+  export type MwChild = MwChildItem | readonly MwChildItem[];
 
   export type MwClassValue =
     | string
@@ -129,7 +125,7 @@ declare namespace mw {
     style?: MwStyleValue;
     /** Safe `textContent` assignment (no HTML parsing). Prepended when combined with `children`. */
     text?: string | number | null | false;
-    /** Child nodes/text. Nested arrays are flattened; booleans/null/undefined are skipped. */
+    /** Child node/text or 1D array of children (no nested arrays or `{ el }` unwrapping; booleans/null/undefined are skipped). */
     children?: MwChild;
     /** Sets `.value` on form controls (safe for clearing `input[type="file"]`). */
     value?: string | number | null;
