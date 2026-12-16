@@ -22,7 +22,7 @@ const TARGETS = [
     mjs: 'mwoya.mjs',
     minMjs: 'mwoya.min.mjs',
     exportVar: 'mw',
-    namedExports: ['version', 'h', 'svg', 'render', 'clear', 'destroy', 'data', 'use', 'createInstance']
+    namedExports: ['version', 'h', 'svg', 'render', 'clear', 'destroy', 'use', 'createInstance']
   },
   {
     name: 'mwoya.store.js',
@@ -32,6 +32,15 @@ const TARGETS = [
     minMjs: 'plugins/mwoya.store.min.mjs',
     exportVar: 'mwoyaStore',
     namedExports: ['version', 'create', 'shallowEqual']
+  },
+  {
+    name: 'mwoya.data.js',
+    src: 'plugins/mwoya.data.js',
+    minJs: 'plugins/mwoya.data.min.js',
+    mjs: 'plugins/mwoya.data.mjs',
+    minMjs: 'plugins/mwoya.data.min.mjs',
+    exportVar: 'mwoyaData',
+    namedExports: ['version', 'get', 'set', 'clear']
   }
 ];
 

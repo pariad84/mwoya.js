@@ -214,33 +214,6 @@ declare namespace mw {
     target: MwNullableTarget<Element>;
   }
 
-  export interface MwDataGetOptions {
-    target: MwNullableTarget<Element | Document | DocumentFragment>;
-    /** When `true`, converts `type="number"`/`range` inputs to `number` (empty string -> `null`). */
-    coerce?: boolean;
-  }
-
-  export interface MwDataSetOptions<E extends Element | Document | DocumentFragment = Element> {
-    target: MwNullableTarget<E>;
-    values: Record<string, unknown>;
-  }
-
-  export interface MwDataClearOptions<E extends Element | Document | DocumentFragment = Element> {
-    target: MwNullableTarget<E>;
-    /** Preserves `<input type="hidden">` by default; set `true` to clear hidden inputs too. */
-    includeHidden?: boolean;
-  }
-
-  export interface MwDataBinder {
-    get(opt: MwDataGetOptions): Record<string, unknown>;
-    set<E extends Element | Document | DocumentFragment = Element>(
-      opt: MwDataSetOptions<E>
-    ): MwNullableTarget<E>;
-    clear<E extends Element | Document | DocumentFragment = Element>(
-      opt: MwDataClearOptions<E>
-    ): MwNullableTarget<E>;
-  }
-
   export interface MwPluginContext<O = unknown> {
     mw: MwInstance;
     options: O;
@@ -280,9 +253,6 @@ declare namespace mw {
 
     /** Run cleanups on `target` and all managed descendants, then remove `target` from DOM. */
     destroy(opt: MwTargetOption): void;
-
-    /** DOM <-> Data binding helpers (`get`, `set`, `clear`). */
-    readonly data: MwDataBinder;
 
     /** Extend `mw` via a plugin function; returns `mw`. */
     use<O = unknown>(opt: MwUseOptions<O>): this;

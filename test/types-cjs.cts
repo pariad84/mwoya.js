@@ -1,11 +1,15 @@
 import mw = require('../mwoya.js');
 import mwoyaStore = require('../plugins/mwoya.store.js');
+import mwoyaData = require('../plugins/mwoya.data.js');
 
 mw.use({ plugin: mwoyaStore });
+mw.use({ plugin: mwoyaData });
 mw.use({
   plugin: ({ mw: m, addCleanup }) => {
     const el = m.h({ tag: 'div', text: 'hi' });
     const off: () => void = addCleanup(el, () => {});
+    const snap: Record<string, unknown> = m.data.get({ target: el, coerce: true });
+    void snap;
     off();
   }
 });

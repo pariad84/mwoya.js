@@ -31,9 +31,11 @@
 
   <script src="../mwoya.js"></script>
   <script src="../plugins/mwoya.store.js"></script>
+  <script src="../plugins/mwoya.data.js"></script>
   <script>
-    const { h, render, data } = mw;
     mw.use({ plugin: mwoyaStore });
+    mw.use({ plugin: mwoyaData });
+    const { h, render, data } = mw;
 
     let nextId = 4;
     const store = mw.store.create({

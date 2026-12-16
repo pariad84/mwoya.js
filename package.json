@@ -56,6 +56,32 @@
       "types": "./plugins/mwoya.store.d.ts",
       "default": "./plugins/mwoya.store.js"
     },
+    "./data": {
+      "import": {
+        "types": "./plugins/mwoya.data.d.mts",
+        "default": "./plugins/mwoya.data.mjs"
+      },
+      "require": {
+        "types": "./plugins/mwoya.data.d.ts",
+        "default": "./plugins/mwoya.data.js"
+      },
+      "default": "./plugins/mwoya.data.js"
+    },
+    "./data/min": {
+      "import": {
+        "types": "./plugins/mwoya.data.d.mts",
+        "default": "./plugins/mwoya.data.min.mjs"
+      },
+      "require": {
+        "types": "./plugins/mwoya.data.d.ts",
+        "default": "./plugins/mwoya.data.min.js"
+      },
+      "default": "./plugins/mwoya.data.min.js"
+    },
+    "./plugins/mwoya.data.js": {
+      "types": "./plugins/mwoya.data.d.ts",
+      "default": "./plugins/mwoya.data.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -71,6 +97,12 @@
     "plugins/mwoya.store.min.mjs",
     "plugins/mwoya.store.d.ts",
     "plugins/mwoya.store.d.mts",
+    "plugins/mwoya.data.js",
+    "plugins/mwoya.data.min.js",
+    "plugins/mwoya.data.mjs",
+    "plugins/mwoya.data.min.mjs",
+    "plugins/mwoya.data.d.ts",
+    "plugins/mwoya.data.d.mts",
     "llms.txt",
     "README.md",
     "LICENSE"

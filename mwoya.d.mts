@@ -26,10 +26,6 @@ export type {
   MwRenderKeyedListOptions,
   MwRenderListOptions,
   MwTargetOption,
-  MwDataGetOptions,
-  MwDataSetOptions,
-  MwDataClearOptions,
-  MwDataBinder,
   MwPluginContext,
   MwUseOptions,
   MwInstance
@@ -41,7 +37,6 @@ export declare const svg: mw.MwInstance['svg'];
 export declare const render: mw.MwInstance['render'];
 export declare const clear: mw.MwInstance['clear'];
 export declare const destroy: mw.MwInstance['destroy'];
-export declare const data: mw.MwInstance['data'];
 export declare const use: mw.MwInstance['use'];
 export declare const createInstance: mw.MwInstance['createInstance'];
 

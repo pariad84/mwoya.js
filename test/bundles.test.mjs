@@ -12,36 +12,49 @@ describe('distribution bundles (CJS, ESM, minified, browser global)', () => {
     for (const corePath of ['../mwoya.js', '../mwoya.min.js']) {
       const mw = require(corePath);
       assert.equal(mw.version, pkg.version);
-      for (const fn of ['h', 'svg', 'render', 'clear', 'destroy', 'data', 'use', 'createInstance']) {
+      assert.equal(mw.data, undefined, `${corePath} should not bundle mw.data in core`);
+      for (const fn of ['h', 'svg', 'render', 'clear', 'destroy', 'use', 'createInstance']) {
         assert.ok(mw[fn], `${corePath} missing ${fn}`);
       }
     }
-    for (const storePath of ['../plugins/mwoya.store.js', '../plugins/mwoya.store.min.js']) {
-      const storePlugin = require(storePath);
-      assert.equal(typeof storePlugin, 'function');
-      assert.equal(storePlugin.version, pkg.version);
+    for (const pluginPath of [
+      '../plugins/mwoya.store.js',
+      '../plugins/mwoya.store.min.js',
+      '../plugins/mwoya.data.js',
+      '../plugins/mwoya.data.min.js'
+    ]) {
+      const plugin = require(pluginPath);
+      assert.equal(typeof plugin, 'function');
+      assert.equal(plugin.version, pkg.version);
     }
   });
 
   it('loads ESM source and minified bundles with named + default exports and zero global pollution', async () => {
-    for (const [corePath, storePath] of [
-      ['../mwoya.mjs', '../plugins/mwoya.store.mjs'],
-      ['../mwoya.min.mjs', '../plugins/mwoya.store.min.mjs']
+    for (const [corePath, storePath, dataPath] of [
+      ['../mwoya.mjs', '../plugins/mwoya.store.mjs', '../plugins/mwoya.data.mjs'],
+      ['../mwoya.min.mjs', '../plugins/mwoya.store.min.mjs', '../plugins/mwoya.data.min.mjs']
     ]) {
       const core = await import(corePath);
       const store = await import(storePath);
+      const data = await import(dataPath);
       assert.equal(globalThis.mw, undefined);
       assert.equal(globalThis.mwoyaStore, undefined);
+      assert.equal(globalThis.mwoyaData, undefined);
       assert.equal(core.version, pkg.version);
       assert.equal(core.default.version, pkg.version);
       assert.equal(core.h, core.default.h);
       assert.equal(store.version, pkg.version);
       assert.equal(typeof store.default, 'function');
+      assert.equal(data.version, pkg.version);
+      assert.equal(typeof data.default, 'function');
+      assert.equal(typeof data.get, 'function');
       const inst = core.createInstance();
       inst.use({ plugin: store.default });
+      inst.use({ plugin: data.default });
       const s = inst.store.create({ initial: { v: 1 } });
       s.set({ v: 2 });
       assert.equal(s.get().v, 2);
+      assert.deepEqual(inst.data.get({ target: null }), {});
     }
   });
 
@@ -58,31 +71,41 @@ describe('distribution bundles (CJS, ESM, minified, browser global)', () => {
 
     const coreMin = readFileSync(new URL('../mwoya.min.js', import.meta.url), 'utf8');
     const storeMin = readFileSync(new URL('../plugins/mwoya.store.min.js', import.meta.url), 'utf8');
+    const dataMin = readFileSync(new URL('../plugins/mwoya.data.min.js', import.meta.url), 'utf8');
 
     vm.runInNewContext(coreMin, sandbox);
     vm.runInNewContext(storeMin, sandbox);
+    vm.runInNewContext(dataMin, sandbox);
     assert.equal(sandbox.mw.version, pkg.version);
     assert.equal(sandbox.mwoyaStore.version, pkg.version);
+    assert.equal(sandbox.mwoyaData.version, pkg.version);
 
     const firstMw = sandbox.mw;
     const firstStore = sandbox.mwoyaStore;
+    const firstData = sandbox.mwoyaData;
 
     // Same-version reload is a silent no-op preserving existing instances
     vm.runInNewContext(coreMin, sandbox);
     vm.runInNewContext(storeMin, sandbox);
+    vm.runInNewContext(dataMin, sandbox);
     assert.equal(sandbox.mw, firstMw);
     assert.equal(sandbox.mwoyaStore, firstStore);
+    assert.equal(sandbox.mwoyaData, firstData);
     assert.equal(warnings.length, 0);
 
     // Mismatched-version reload warns and preserves existing version
     sandbox.mw = { version: '0.9.0' };
     sandbox.mwoyaStore = { version: '0.9.0' };
+    sandbox.mwoyaData = { version: '0.9.0' };
     vm.runInNewContext(coreMin, sandbox);
     vm.runInNewContext(storeMin, sandbox);
+    vm.runInNewContext(dataMin, sandbox);
     assert.equal(sandbox.mw.version, '0.9.0');
     assert.equal(sandbox.mwoyaStore.version, '0.9.0');
-    assert.equal(warnings.length, 2);
+    assert.equal(sandbox.mwoyaData.version, '0.9.0');
+    assert.equal(warnings.length, 3);
     assert.match(warnings[0], /version mismatch/);
     assert.match(warnings[1], /version mismatch/);
+    assert.match(warnings[2], /version mismatch/);
   });
 });

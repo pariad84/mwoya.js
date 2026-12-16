@@ -1,6 +1,6 @@
 /**
  * mwoya.js v2.0.0 — Ultra-simple, zero-dependency Vanilla JS UI core
- * Flat API: mw.h, mw.svg, mw.render, mw.clear, mw.destroy + mw.data + mw.use()
+ * Flat API: mw.h, mw.svg, mw.render, mw.clear, mw.destroy, mw.use, mw.createInstance
  */
 
 ((global) => {
@@ -33,10 +33,8 @@
     const BOOL_ATTRS = toMap('disabled hidden readonly required open autofocus autoplay controls loop novalidate reversed formnovalidate defer async ismap inert nomodule playsinline');
     const ENUM_BOOL_ATTRS = toMap('draggable spellcheck contenteditable');
     const RESERVED_KEYS = toMap('tag class classToggle style text children value event delegate ref items create key empty');
-    const IGNORED_INPUT_TYPES = toMap('button submit reset image');
 
     const DELEGATE_KEY_RE = /^\s*([^\s]+)\s+(.+)$/;
-    const BIND_SELECTOR = 'input[name], select[name], textarea[name]';
 
     function isPlainObject(val) {
         if (val === null || typeof val !== 'object') return false;
@@ -256,29 +254,6 @@
         }
     }
 
-    // --- Form <-> Data binding ---
-
-    function collectDataControls(root) {
-        const entries = [];
-        const checkboxCounts = Object.create(null);
-        const nodes = root.querySelectorAll(BIND_SELECTOR);
-        for (let i = 0; i < nodes.length; i++) {
-            const el = nodes[i];
-            if (el.tagName === 'INPUT' && IGNORED_INPUT_TYPES[el.type]) continue;
-            const key = el.getAttribute('name');
-            if (!key) continue;
-            const tag = el.tagName;
-            const kind = tag === 'INPUT'
-                ? (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file' ? el.type : 'value')
-                : (tag === 'SELECT' ? (el.multiple ? 'select-multiple' : 'select') : 'value');
-            entries.push([el, key, kind]);
-            if (kind === 'checkbox') {
-                checkboxCounts[key] = (checkboxCounts[key] || 0) + 1;
-            }
-        }
-        return { entries, checkboxCounts };
-    }
-
     function validateTarget(target, apiName) {
         if (target == null || target === false) return false;
         if (!isDomNode(target)) {
@@ -286,100 +261,6 @@
         }
         return true;
     }
-
-    const dataBinder = {
-        get(opt) {
-            const target = opt && opt.target;
-            if (!validateTarget(target, 'data.get')) return {};
-            const coerce = Boolean(opt && opt.coerce);
-            const result = {};
-            const { entries, checkboxCounts } = collectDataControls(target);
-            for (const [el, key, kind] of entries) {
-                if (kind === 'checkbox') {
-                    if (checkboxCounts[key] > 1) {
-                        if (!hasOwn.call(result, key) || !Array.isArray(result[key])) result[key] = [];
-                        if (el.checked) result[key].push(el.value);
-                    } else {
-                        result[key] = el.checked;
-                    }
-                } else if (kind === 'radio') {
-                    if (!hasOwn.call(result, key)) result[key] = null;
-                    if (el.checked) result[key] = el.value;
-                } else if (kind === 'file') {
-                    result[key] = el.files;
-                } else if (kind === 'select-multiple') {
-                    const out = [];
-                    for (let i = 0; i < el.options.length; i++) {
-                        if (el.options[i].selected) out.push(el.options[i].value);
-                    }
-                    result[key] = out;
-                } else {
-                    let val = el.value;
-                    if (coerce && el.tagName === 'INPUT' && (el.type === 'number' || el.type === 'range')) {
-                        if (val === '') val = null;
-                        else {
-                            const num = Number(val);
-                            if (Number.isFinite(num)) val = num;
-                        }
-                    }
-                    result[key] = val;
-                }
-            }
-            return result;
-        },
-
-        set(opt) {
-            const target = opt && opt.target;
-            if (!validateTarget(target, 'data.set')) return target;
-            const values = opt && opt.values;
-            if (!values) return target;
-            const { entries, checkboxCounts } = collectDataControls(target);
-            const setCache = Object.create(null);
-            const getValSet = (key, val) => setCache[key] || (setCache[key] = new Set(Array.isArray(val) ? val.map(String) : []));
-            for (const [el, key, kind] of entries) {
-                if (!hasOwn.call(values, key) || values[key] === undefined) continue;
-                const val = values[key];
-                if (kind === 'checkbox') {
-                    if (checkboxCounts[key] > 1 || Array.isArray(val)) {
-                        el.checked = getValSet(key, val).has(String(el.value));
-                    } else {
-                        el.checked = Boolean(val);
-                    }
-                } else if (kind === 'radio') {
-                    el.checked = (val !== null && String(el.value) === String(val));
-                } else if (kind === 'file') {
-                    continue;
-                } else if (kind === 'select-multiple') {
-                    const set = getValSet(key, val);
-                    for (let i = 0; i < el.options.length; i++) {
-                        el.options[i].selected = set.has(el.options[i].value);
-                    }
-                } else {
-                    el.value = (val === null) ? '' : String(val);
-                }
-            }
-            return target;
-        },
-
-        clear(opt) {
-            const target = opt && opt.target;
-            if (!validateTarget(target, 'data.clear')) return target;
-            const includeHidden = Boolean(opt && opt.includeHidden);
-            for (const [el, , kind] of collectDataControls(target).entries) {
-                if (el.tagName === 'INPUT' && el.type === 'hidden' && !includeHidden) continue;
-                if (kind === 'checkbox' || kind === 'radio') el.checked = false;
-                else if (kind === 'file') el.value = '';
-                else if (kind === 'select-multiple') {
-                    for (let i = 0; i < el.options.length; i++) el.options[i].selected = false;
-                } else if (kind === 'select') {
-                    el.value = el.options.length > 0 ? el.options[0].value : '';
-                } else {
-                    el.value = '';
-                }
-            }
-            return target;
-        }
-    };
 
     // =========================================================================
     // Per-instance factory
@@ -920,13 +801,7 @@
         });
 
         // =====================================================================
-        // 3. mw.data — DOM <-> Data binding (get, set, clear)
-        // =====================================================================
-
-        mw.data = dataBinder;
-
-        // =====================================================================
-        // 4. Plugin hook & instance metadata
+        // 3. Plugin hook & instance metadata
         // =====================================================================
 
         function addCleanup(target, fn) {

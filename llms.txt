@@ -1,6 +1,6 @@
 # mwoya.js v2.0.0 — LLM / Developer Quick Reference
 
-Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (10 public functions, zero custom DOM attributes, ~5.59 KB gzipped minified / ~8.18 KB unminified).
+Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (7 public core functions, zero custom DOM attributes, ~4.80 KB gzipped minified / ~7.18 KB unminified).
 Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.exports` in CommonJS), `mwoya.mjs` / `mwoya.min.mjs` (ES Modules with default + named exports).
 
 ## Design Principles & Non-Goals (Respect When Editing or Extending)
@@ -11,16 +11,13 @@ Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.expo
 - **Not a sanitizer sandbox**: Keep `textContent`-only rendering + `javascript:`/`vbscript:` blocking on URL attrs; do not add false-positive blacklists (`BLOCKED_TAGS`, `data:`, `/^on[a-z]/i`).
 - **Lean core over defensive bloat**: Fix real bugs/bottlenecks (re-entrancy, orphan cleanups, quadratic loops) with minimal code; reject heavy speculative edge-case abstractions.
 
-## 1. Public API (10 functions + `mw.version`)
+## 1. Public Core API (7 functions + `mw.version`)
 
 - `mw.h(spec)` — Create an HTML element (`document.createElement`). Always use `mw.svg()` for SVG elements.
 - `mw.svg(spec)` — Create an SVG-namespace element (`document.createElementNS`) for all SVG tags (`svg`, `path`, `circle`, `defs`, `linearGradient`, `title`, `animate`, etc. — pass exact SVG camelCase for tags like `linearGradient`, `clipPath`, `foreignObject`).
 - `mw.render(opt)` — Update an existing `target` element (`{ target, ...props }`) OR render a list (`{ target, items, key?, create, empty? }`).
 - `mw.clear({ target })` — Run cleanups on all managed descendants and empty `target` (keeps `target`).
 - `mw.destroy({ target })` — Run cleanups on `target` and all managed descendants, then remove `target` from the DOM.
-- `mw.data.get({ target, coerce? })` — Collect `input[name], select[name], textarea[name]` values inside `target` (zero custom `data-mw-*` attributes). Set `coerce: true` to convert `type="number"`/`range` to `Number` (empty string -> `null`).
-- `mw.data.set({ target, values })` — Populate matching named form controls inside `target`.
-- `mw.data.clear({ target, includeHidden? })` — Reset controls inside `target`. Single `<select>` resets to its first `<option>` value (or `''` if it has no options). Preserves `<input type="hidden">` by default; pass `includeHidden: true` to clear hidden inputs too.
 - `mw.use({ plugin, options? })` — Extend `mw` via `plugin({ mw, options, addCleanup })`; returns `mw`. Use `addCleanup(target, fn)` inside plugins to attach independent teardown callbacks without colliding with user `ref` cleanups.
 - `mw.createInstance()` — Create an isolated `mw` instance with its own `WeakMap` metadata registry.
 
@@ -46,7 +43,7 @@ Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.expo
 
 ### A. Define small UI primitives first to avoid deep `h()` nesting
 ```js
-const { h, render, destroy, data } = mw;
+const { h, render, destroy } = mw;
 const Button = (text, { cls = '', onClick, type = 'button', ...rest } = {}) =>
   h({ tag: 'button', type, class: cls, text, ...(onClick ? { event: { click: onClick } } : {}), ...rest });
 const Field = (label, control) =>
@@ -158,4 +155,19 @@ const badge = mw.h({
   tag: 'span',
   ref: (el) => store.watch((s) => s.count, (c) => (el.textContent = String(c)), { immediate: true })
 }); // Automatically unsubscribes on mw.destroy/mw.clear
+```
+
+## 6. Official Plugin: `mwoya.data.js` (Optional Zero-Magic Form Binding)
+
+Separate file (`plugins/mwoya.data.js` + `plugins/mwoya.data.d.ts`, ~1.39 KB gzipped minified / ~2.00 KB unminified). Register via `mw.use({ plugin: mwoyaData })` to attach `mw.data` (or call `mwoyaData.get/set/clear` standalone).
+
+- `mw.data.get({ target, coerce? })` — Collect `input[name], select[name], textarea[name]` values inside `target` (zero custom `data-mw-*` attributes). Set `coerce: true` to convert `type="number"`/`range` to `Number` (empty string -> `null`).
+- `mw.data.set({ target, values })` — Populate matching named form controls inside `target`.
+- `mw.data.clear({ target, includeHidden? })` — Reset controls inside `target`. Single `<select>` resets to its first `<option>` value (or `''` if it has no options). Preserves `<input type="hidden">` by default; pass `includeHidden: true` to clear hidden inputs too.
+
+```js
+mw.use({ plugin: mwoyaData });
+const values = mw.data.get({ target: formEl, coerce: true });
+mw.data.set({ target: formEl, values: { title: 'Hello' } });
+mw.data.clear({ target: formEl });
 ```
