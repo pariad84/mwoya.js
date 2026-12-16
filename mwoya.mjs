@@ -4,7 +4,7 @@ const _mwoyaModule = { exports: {} };
 (function (module, exports) {
 /**
  * mwoya.js v2.0.0 — Ultra-simple, zero-dependency Vanilla JS UI core
- * Flat API: mw.h, mw.svg, mw.render, mw.clear, mw.destroy, mw.use, mw.createInstance
+ * Flat API: mw.h, mw.svg, mw.update, mw.list, mw.clear, mw.destroy, mw.use, mw.createInstance
  */
 
 ((global) => {
@@ -32,13 +32,13 @@ const _mwoyaModule = { exports: {} };
         return m;
     };
 
-    const URL_ATTRS = toMap('href src action formaction xlink:href');
+    const URL_ATTRS = toMap('href src action formaction');
     const DOM_PROPS = toMap('checked selected multiple indeterminate muted');
     const BOOL_ATTRS = toMap('disabled hidden readonly required open autofocus autoplay controls loop novalidate reversed formnovalidate defer async ismap inert nomodule playsinline');
     const ENUM_BOOL_ATTRS = toMap('draggable spellcheck contenteditable');
-    const RESERVED_KEYS = toMap('tag class classToggle style text children value event delegate ref items create key empty');
+    const RESERVED_KEYS = toMap('tag class classToggle style text children value event delegate ref');
 
-    const DELEGATE_KEY_RE = /^\s*([^\s]+)\s+(.+)$/;
+    const DELEGATE_KEY_RE = /^\s*(\S+)\s+(\S[\s\S]*)$/;
 
     function isPlainObject(val) {
         if (val === null || typeof val !== 'object') return false;
@@ -158,32 +158,28 @@ const _mwoyaModule = { exports: {} };
         return el;
     }
 
-    function normalizeClass(val, out) {
-        if (!out) {
-            if (typeof val === 'string') return val;
-            if (!val) return '';
-            const tokens = [];
-            normalizeClass(val, tokens);
-            return tokens.join(' ');
-        }
-        if (!val) return;
-        if (typeof val === 'string') {
-            const trimmed = val.trim();
-            if (trimmed) out.push(trimmed);
-            return;
-        }
+    function normalizeClass(val) {
+        if (typeof val === 'string') return val.trim();
+        if (!val) return '';
         if (Array.isArray(val)) {
-            for (const item of val) normalizeClass(item, out);
-            return;
-        }
-        if (isPlainObject(val)) {
-            for (const key in val) {
-                if (hasOwn.call(val, key) && val[key]) {
-                    const trimmed = key.trim();
-                    if (trimmed) out.push(trimmed);
+            const tokens = [];
+            for (let i = 0; i < val.length; i++) {
+                const item = val[i];
+                if (item === null || item === undefined || item === false || item === true) continue;
+                if (typeof item === 'string') {
+                    const trimmed = item.trim();
+                    if (trimmed) tokens.push(trimmed);
+                } else {
+                    throw new TypeError(
+                        Array.isArray(item)
+                            ? '[mw] nested arrays in class are not supported; spread them explicitly'
+                            : '[mw] invalid class item: expected string, null, undefined, or boolean (use classToggle for object syntax)'
+                    );
                 }
             }
+            return tokens.join(' ');
         }
+        throw new TypeError('[mw] "class" must be a string, 1D string array, null, or false (use classToggle for object syntax)');
     }
 
     function applyClassToggle(el, map) {
@@ -191,8 +187,12 @@ const _mwoyaModule = { exports: {} };
         for (const key in map) {
             if (!hasOwn.call(map, key)) continue;
             const active = Boolean(map[key]);
-            for (const part of key.trim().split(/\s+/)) {
-                if (part) el.classList.toggle(part, active);
+            if (key && !/\s/.test(key)) {
+                el.classList.toggle(key, active);
+            } else {
+                for (const part of key.trim().split(/\s+/)) {
+                    if (part) el.classList.toggle(part, active);
+                }
             }
         }
         if (el.classList.length === 0) el.removeAttribute('class');
@@ -400,7 +400,7 @@ const _mwoyaModule = { exports: {} };
             if (!isUpdate || !parent.firstChild) {
                 if (isUpdate) invalidateParent(parent);
                 if (nextNodes.length > 0) insertRange(parent, nextNodes, 0, nextNodes.length - 1, null);
-                return;
+                return true;
             }
 
             const retained = new Set();
@@ -414,9 +414,9 @@ const _mwoyaModule = { exports: {} };
             }
 
             if (retained.size === 0) {
-                if (!clearTarget(parent) || nextNodes.length === 0) return;
-                insertRange(parent, nextNodes, 0, nextNodes.length - 1, null);
-                return;
+                if (!clearTarget(parent)) return false;
+                if (nextNodes.length > 0) insertRange(parent, nextNodes, 0, nextNodes.length - 1, null);
+                return true;
             }
 
             invalidateParent(parent);
@@ -430,7 +430,7 @@ const _mwoyaModule = { exports: {} };
             } finally {
                 if (activeClears.get(parent) === token) activeClears.delete(parent);
             }
-            if (!alive) return;
+            if (!alive) return false;
 
             const heldDirect = new Set();
             for (const r of retained) {
@@ -459,6 +459,7 @@ const _mwoyaModule = { exports: {} };
                     parent.removeChild(d);
                 }
             }
+            return true;
         }
 
         function applyEventMap(el, map, isUpdate, storeKey, isDelegate) {
@@ -481,6 +482,7 @@ const _mwoyaModule = { exports: {} };
                     if (!parsed) continue;
                     type = parsed[1];
                     selector = parsed[2].trim();
+                    if (!selector) continue;
                     key = `${type} ${selector}`;
                 }
                 const spec = map[rawKey];
@@ -560,7 +562,7 @@ const _mwoyaModule = { exports: {} };
                 const combined = hasText
                     ? (Array.isArray(props.children) ? [String(props.text), ...props.children] : [String(props.text), props.children])
                     : props.children;
-                reconcileChildren(el, combined, isUpdate);
+                if (!reconcileChildren(el, combined, isUpdate)) return;
             } else if (hasText) {
                 const nextText = String(props.text);
                 if (fastTextNode) {
@@ -645,149 +647,155 @@ const _mwoyaModule = { exports: {} };
         mw.svg = (spec) => buildNode(spec, true);
 
         // =====================================================================
-        // 2. Render & lifecycle (mw.render, mw.clear, mw.destroy)
+        // 2. Update, list & lifecycle (mw.update, mw.list, mw.clear, mw.destroy)
         // =====================================================================
 
         Object.assign(mw, {
-            render(opt) {
+            update(opt) {
                 if (!isPlainObject(opt)) return undefined;
                 const target = opt.target;
-
-                if (opt.items !== undefined) {
-                    if (!validateTarget(target, 'render')) return [];
-                    if (activeClears.size) activeClears.delete(target);
-
-                    const rawItems = opt.items;
-                    const list = rawItems == null ? [] : (Array.isArray(rawItems) ? rawItems : Array.from(rawItems));
-                    if (list.length === 0) {
-                        const empty = (opt.empty !== undefined && opt.empty !== null && opt.empty !== false)
-                            ? (typeof opt.empty === 'function' ? opt.empty() : opt.empty)
-                            : null;
-                        applyProps(target, { children: empty }, true);
-                        return [];
-                    }
-
-                    const createFn = opt.create;
-                    if (typeof createFn !== 'function') {
-                        throw new Error('[mw] render() requires a "create" function');
-                    }
-
-                    const keySpec = (typeof opt.key === 'function' || typeof opt.key === 'string') ? opt.key : null;
-
-                    if (keySpec) {
-                        const parentMeta = ensureMeta(target);
-                        const gen = (parentMeta.renderGen || 0) + 1;
-                        parentMeta.renderGen = gen;
-                        const prevMap = parentMeta.keyedNodes;
-                        const nextMap = new Map();
-                        const keptSet = new Set();
-                        const ordered = [];
-                        const newlyCreated = [];
-                        let reusedCount = 0;
-                        let warnedDup = false;
-                        const isStale = () => metaMap.get(target) !== parentMeta || parentMeta.renderGen !== gen;
-                        const cleanupNew = () => {
-                            for (let j = newlyCreated.length - 1; j >= 0; j--) {
-                                if (newlyCreated[j].parentNode !== target) cleanupSubtree(newlyCreated[j]);
-                            }
-                        };
-
-                        try {
-                            for (let i = 0; i < list.length; i++) {
-                                const item = list[i];
-                                const rawKey = typeof keySpec === 'function'
-                                    ? keySpec(item, i)
-                                    : (item != null ? item[keySpec] : i);
-                                const k = String(rawKey);
-                                const isDuplicate = nextMap.has(k);
-                                if (isDuplicate && !warnedDup) {
-                                    warnedDup = true;
-                                    console.warn(`[mw] duplicate key "${k}" in render()`);
-                                }
-                                const cand = prevMap && prevMap.get(k);
-                                const existing = (cand && cand.parentNode === target) ? cand : null;
-                                const itemMeta = existing && metaMap.get(existing);
-                                const itemUpdate = itemMeta && itemMeta.itemUpdate;
-
-                                if (existing && !isDuplicate && itemUpdate) {
-                                    nextMap.set(k, existing);
-                                    const isNewKeep = !keptSet.has(existing);
-                                    keptSet.add(existing);
-                                    try { itemUpdate(item, i); }
-                                    catch (err) { console.error('[mw] error in update:', err); }
-                                    if (isNewKeep && existing.parentNode === target) reusedCount++;
-                                    ordered.push(existing);
-                                } else {
-                                    const res = createFn(item, i);
-                                    const el = extractCreatedNode(res);
-                                    newlyCreated.push(el);
-                                    if (res !== el && typeof res.update === 'function') {
-                                        ensureMeta(el).itemUpdate = res.update;
-                                    }
-                                    if (!isDuplicate) nextMap.set(k, el);
-                                    keptSet.add(el);
-                                    ordered.push(el);
-                                }
-
-                                if (isStale()) {
-                                    cleanupNew();
-                                    return [];
-                                }
-                            }
-                        } catch (err) {
-                            cleanupNew();
-                            throw err;
-                        }
-
-                        if (reusedCount < target.childNodes.length) {
-                            const existingChildren = Array.from(target.childNodes);
-                            for (let i = existingChildren.length - 1; i >= 0; i--) {
-                                const child = existingChildren[i];
-                                if (!keptSet.has(child)) {
-                                    cleanupSubtree(child);
-                                    if (isStale()) {
-                                        cleanupNew();
-                                        return [];
-                                    }
-                                    if (child.parentNode === target) target.removeChild(child);
-                                }
-                            }
-                        }
-
-                        placeByLis(target, ordered);
-
-                        parentMeta.keyedNodes = nextMap;
-                        return ordered;
-                    }
-
-                    const frag = document.createDocumentFragment();
-                    const created = [];
-                    try {
-                        for (let i = 0; i < list.length; i++) {
-                            const el = extractCreatedNode(createFn(list[i], i));
-                            frag.appendChild(el);
-                            created.push(el);
-                        }
-                    } catch (err) {
-                        for (let j = created.length - 1; j >= 0; j--) {
-                            cleanupSubtree(created[j]);
-                        }
-                        throw err;
-                    }
-                    if (!clearTarget(target)) {
-                        for (let j = created.length - 1; j >= 0; j--) cleanupSubtree(created[j]);
-                        return [];
-                    }
-                    if (frag.firstChild) target.appendChild(frag);
-                    return created;
-                }
-
-                if (!validateTarget(target, 'render')) return target;
+                if (!validateTarget(target, 'update')) return target;
                 if (activeClears.size && (opt.children !== undefined || opt.text !== undefined)) {
                     activeClears.delete(target);
                 }
                 applyProps(target, opt, true);
                 return target;
+            },
+
+            list(opt) {
+                if (!isPlainObject(opt)) return [];
+                const target = opt.target;
+                if (!validateTarget(target, 'list')) return [];
+                if (activeClears.size) activeClears.delete(target);
+
+                const rawItems = opt.items;
+                const items = rawItems == null ? [] : (Array.isArray(rawItems) ? rawItems : Array.from(rawItems));
+                if (items.length === 0) {
+                    if (!clearTarget(target)) return [];
+                    const empty = (opt.empty !== undefined && opt.empty !== null && opt.empty !== false)
+                        ? (typeof opt.empty === 'function' ? opt.empty() : opt.empty)
+                        : null;
+                    if (empty !== null) reconcileChildren(target, empty, false);
+                    return [];
+                }
+
+                const createFn = opt.create;
+                if (typeof createFn !== 'function') {
+                    throw new Error('[mw] list() requires a "create" function');
+                }
+
+                const keySpec = (typeof opt.key === 'function' || typeof opt.key === 'string') ? opt.key : null;
+
+                if (keySpec) {
+                    const parentMeta = ensureMeta(target);
+                    const gen = (parentMeta.renderGen || 0) + 1;
+                    parentMeta.renderGen = gen;
+                    const prevMap = parentMeta.keyedNodes;
+                    const nextMap = new Map();
+                    const keptSet = new Set();
+                    const ordered = [];
+                    const newlyCreated = [];
+                    let warnedDup = false;
+                    const isStale = () => metaMap.get(target) !== parentMeta || parentMeta.renderGen !== gen;
+                    const cleanupNew = () => {
+                        for (let j = newlyCreated.length - 1; j >= 0; j--) {
+                            if (newlyCreated[j].parentNode !== target) cleanupSubtree(newlyCreated[j]);
+                        }
+                    };
+
+                    try {
+                        for (let i = 0; i < items.length; i++) {
+                            const item = items[i];
+                            const rawKey = typeof keySpec === 'function'
+                                ? keySpec(item, i)
+                                : (item != null ? item[keySpec] : i);
+                            const k = String(rawKey);
+                            const isDuplicate = nextMap.has(k);
+                            if (isDuplicate && !warnedDup) {
+                                warnedDup = true;
+                                console.warn(`[mw] duplicate key "${k}" in list()`);
+                            }
+                            const cand = prevMap && prevMap.get(k);
+                            const existing = (cand && cand.parentNode === target) ? cand : null;
+                            const itemMeta = existing && metaMap.get(existing);
+                            const itemUpdate = itemMeta && itemMeta.itemUpdate;
+
+                            if (existing && !isDuplicate && itemUpdate) {
+                                nextMap.set(k, existing);
+                                keptSet.add(existing);
+                                try { itemUpdate(item, i); }
+                                catch (err) { console.error('[mw] error in update:', err); }
+                                ordered.push(existing);
+                            } else {
+                                const res = createFn(item, i);
+                                const el = extractCreatedNode(res);
+                                newlyCreated.push(el);
+                                if (res !== el && typeof res.update === 'function') {
+                                    ensureMeta(el).itemUpdate = res.update;
+                                }
+                                if (!isDuplicate) nextMap.set(k, el);
+                                keptSet.add(el);
+                                ordered.push(el);
+                            }
+
+                            if (isStale()) {
+                                cleanupNew();
+                                return [];
+                            }
+                        }
+                    } catch (err) {
+                        cleanupNew();
+                        throw err;
+                    }
+
+                    let hasRemovals = false;
+                    for (let c = target.firstChild; c; c = c.nextSibling) {
+                        if (!keptSet.has(c)) {
+                            hasRemovals = true;
+                            break;
+                        }
+                    }
+                    if (hasRemovals) {
+                        const existingChildren = Array.from(target.childNodes);
+                        for (let i = existingChildren.length - 1; i >= 0; i--) {
+                            const child = existingChildren[i];
+                            if (!keptSet.has(child)) {
+                                cleanupSubtree(child);
+                                if (isStale()) {
+                                    cleanupNew();
+                                    return [];
+                                }
+                                if (child.parentNode === target) target.removeChild(child);
+                            }
+                        }
+                    }
+
+                    placeByLis(target, ordered);
+
+                    parentMeta.keyedNodes = nextMap;
+                    return ordered;
+                }
+
+                const frag = document.createDocumentFragment();
+                const created = [];
+                try {
+                    for (let i = 0; i < items.length; i++) {
+                        const el = extractCreatedNode(createFn(items[i], i));
+                        frag.appendChild(el);
+                        created.push(el);
+                    }
+                } catch (err) {
+                    for (let j = created.length - 1; j >= 0; j--) {
+                        cleanupSubtree(created[j]);
+                    }
+                    throw err;
+                }
+                if (!clearTarget(target)) {
+                    for (let j = created.length - 1; j >= 0; j--) cleanupSubtree(created[j]);
+                    return [];
+                }
+                if (frag.firstChild) target.appendChild(frag);
+                return created;
             },
 
             clear(opt) {
@@ -850,4 +858,4 @@ const _mwoyaModule = { exports: {} };
 })(_mwoyaModule, _mwoyaModule.exports);
 const mw = _mwoyaModule.exports;
 export default mw;
-export const { version, h, svg, render, clear, destroy, use, createInstance } = mw;
+export const { version, h, svg, update, list, clear, destroy, use, createInstance } = mw;

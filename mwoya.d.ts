@@ -20,13 +20,9 @@ declare namespace mw {
 
   export type MwChild = MwChildItem | readonly MwChildItem[];
 
-  export type MwClassValue =
-    | string
-    | null
-    | false
-    | undefined
-    | readonly MwClassValue[]
-    | Record<string, boolean | null | undefined>;
+  export type MwClassItem = string | boolean | null | undefined;
+
+  export type MwClassValue = MwClassItem | readonly MwClassItem[];
 
   /**
    * CSS properties that legitimately accept unitless numbers in mwoya.js.
@@ -158,7 +154,7 @@ declare namespace mw {
     indeterminate?: boolean;
     /**
      * Additional HTML/SVG, `aria-*`, or `data-*` attributes.
-     * Note: `javascript:` and `vbscript:` URLs in URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`)
+     * Note: `javascript:` and `vbscript:` URLs in URL attributes (`href`, `src`, `action`, `formaction`)
      * are blocked automatically by mwoya.js.
      */
     [attr: string]: unknown;
@@ -187,12 +183,11 @@ declare namespace mw {
 
   export type MwNullableTarget<E extends Node = Element> = E | null | undefined | false;
 
-  export interface MwRenderPatchOptions<E extends Element = Element> extends MwBaseProps<E> {
+  export interface MwUpdateOptions<E extends Element = Element> extends MwBaseProps<E> {
     target: MwNullableTarget<E>;
-    items?: undefined;
   }
 
-  export interface MwRenderKeyedListOptions<T, E extends Node = Element> {
+  export interface MwListKeyedOptions<T, E extends Node = Element> {
     target: MwNullableTarget<Element>;
     items: readonly T[] | Iterable<T> | null;
     key: (keyof T & string) | ((item: T, index: number) => string | number);
@@ -201,7 +196,7 @@ declare namespace mw {
     empty?: MwChild | (() => MwChild);
   }
 
-  export interface MwRenderListOptions<T, E extends Node = Element> {
+  export interface MwListOptions<T, E extends Node = Element> {
     target: MwNullableTarget<Element>;
     items: readonly T[] | Iterable<T> | null;
     key?: undefined;
@@ -240,13 +235,13 @@ declare namespace mw {
     svg<K extends keyof SVGElementTagNameMap>(spec: MwSvgSpec<K>): SVGElementTagNameMap[K];
     svg(spec: MwGenericSpec): SVGElement;
 
-    /** Render a keyed list with LIS minimal DOM moves and node reuse. */
-    render<T, E extends Node = Element>(opt: MwRenderKeyedListOptions<T, E>): E[];
-    /** Render an unkeyed list (replaces all child nodes on each call). */
-    render<T, E extends Node = Element>(opt: MwRenderListOptions<T, E>): E[];
-    /** Patch an existing target element in place (omitted keys are preserved). */
-    render<E extends Element = Element>(opt: MwRenderPatchOptions<E> & { target: E }): E;
-    render<E extends Element = Element>(opt: MwRenderPatchOptions<E>): MwNullableTarget<E>;
+    /** Patch an existing target element in place or mount/replace its children (omitted keys are preserved). */
+    update<E extends Element = Element>(opt: MwUpdateOptions<E> & { target: E }): E;
+    update<E extends Element = Element>(opt: MwUpdateOptions<E>): MwNullableTarget<E>;
+
+    /** Sync an array/iterable of items into a target container (keyed LIS minimal moves or unkeyed replace). */
+    list<T, E extends Node = Element>(opt: MwListKeyedOptions<T, E>): E[];
+    list<T, E extends Node = Element>(opt: MwListOptions<T, E>): E[];
 
     /** Run cleanups on all managed descendants and empty `target` (keeps `target`). */
     clear(opt: MwTargetOption): void;

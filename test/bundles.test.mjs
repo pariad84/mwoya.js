@@ -13,7 +13,8 @@ describe('distribution bundles (CJS, ESM, minified, browser global)', () => {
       const mw = require(corePath);
       assert.equal(mw.version, pkg.version);
       assert.equal(mw.data, undefined, `${corePath} should not bundle mw.data in core`);
-      for (const fn of ['h', 'svg', 'render', 'clear', 'destroy', 'use', 'createInstance']) {
+      assert.equal(mw.render, undefined, `${corePath} should expose update/list instead of render`);
+      for (const fn of ['h', 'svg', 'update', 'list', 'clear', 'destroy', 'use', 'createInstance']) {
         assert.ok(mw[fn], `${corePath} missing ${fn}`);
       }
     }

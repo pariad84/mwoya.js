@@ -4,12 +4,12 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 **Design philosophy**: Not a declarative framework, and no reactive magic — no virtual DOM, no signals, no Proxies, no templates, and no compiler. You create real DOM nodes, update them explicitly when you want, and keep full control over execution order.
 
-- **7 public core functions**: `mw.h`, `mw.svg`, `mw.render`, `mw.clear`, `mw.destroy`, `mw.use`, `mw.createInstance`
-- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly (`mw.h()` for HTML, `mw.svg()` for SVG); explicit updates without hidden re-render cycles; explicit `comp.el` and 1D `children` arrays (no auto-unwrapping or recursive flattening)
+- **8 public core functions**: `mw.h`, `mw.svg`, `mw.update`, `mw.list`, `mw.clear`, `mw.destroy`, `mw.use`, `mw.createInstance` (1 function = 1 clear responsibility & 1 return type, zero overloads)
+- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly (`mw.h()` for HTML, `mw.svg()` for SVG); explicit updates (`mw.update`) and list syncing (`mw.list`) without hidden re-render cycles; explicit `comp.el` and 1D `children`/`class` arrays (no auto-unwrapping or recursive flattening)
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
-- **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`)
-- **Fast keyed lists**: Longest Increasing Subsequence (LIS) minimal DOM moves with `{ el, update }` reuse
-- **Tiny footprint**: `mwoya.min.js` is **4.80 KB gzipped** (11.63 KB minified)
+- **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`)
+- **Fast keyed lists**: `mw.list()` with Longest Increasing Subsequence (LIS) minimal DOM moves and `{ el, update }` reuse
+- **Tiny footprint**: `mwoya.min.js` is **4.89 KB gzipped** (11.99 KB minified)
 - **Optional official plugins**:
   - `plugins/mwoya.store.js` (**1.74 KB gzipped**) — microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
   - `plugins/mwoya.data.js` (**1.39 KB gzipped**) — standard named HTML form-to-data binding (`get`, `set`, `clear`, zero custom `data-mw-*` attributes)
@@ -19,11 +19,11 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 `mwoya.js` intentionally draws clear boundaries to stay tiny, predictable, and fast:
 
-- **No declarative or reactive magic**: No VDOM, signals, Proxies, template compilers, or hidden re-render cycles. You create real DOM nodes and update them explicitly (`mw.h()` for HTML, `mw.svg()` for SVG, explicit CSS units with no auto-`px`, explicit `comp.el` and `[...rows]` with no `{ el }` auto-unwrapping or nested-array flattening).
+- **No declarative or reactive magic**: No VDOM, signals, Proxies, template compilers, or hidden re-render cycles. You create real DOM nodes and update them explicitly (`mw.h()` for HTML, `mw.svg()` for SVG, `mw.update()` for single-node patching/mounting, `mw.list()` for list syncing, explicit CSS units with no auto-`px`, explicit `comp.el` and `[...rows]` with no `{ el }` auto-unwrapping or nested-array flattening).
 - **Clean DOM via `WeakMap`**: Zero internal DOM attributes are written to your markup; listeners, `ref` cleanups, and keyed maps live in an isolated `WeakMap`.
 - **No `MutationObserver` / external DOM spying**: `mwoya.js` does not observe external `el.remove()` or `innerHTML = ''` mutations (which add overhead and break legitimate node moves). Always tear down managed nodes via `mw.destroy()`/`mw.clear()`, and isolate third-party widgets inside a dedicated container cleaned up in `ref`.
 - **Not an untrusted-JSON sanitizer**: Structural safety (`textContent` only, no `innerHTML`) plus `javascript:`/`vbscript:` URL blocking is built in, without false-positive tag/attribute blacklists (`script`, `data:`, `on*`). Sanitize untrusted inputs at the application boundary or with CSP.
-- **Minimal core over defensive bloat**: Guard real runtime hazards (re-entrant keyed renders, orphan `ref` cleanups, `O(N^2)` reconciliation) with minimal code, and avoid heavy abstractions or speculative edge-case bloat.
+- **Minimal core over defensive bloat**: Guard real runtime hazards (re-entrant updates/lists, orphan `ref` cleanups, `O(N^2)` reconciliation) with minimal code, and avoid heavy abstractions or speculative edge-case bloat.
 
 ## CDN (Zero Build)
 
@@ -40,7 +40,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 ```html
 <script type="module">
-  import mw, { h, render } from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/mwoya.min.mjs';
+  import mw, { h, update, list } from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/mwoya.min.mjs';
   import mwoyaStore from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/plugins/mwoya.store.min.mjs';
   import mwoyaData from 'https://cdn.jsdelivr.net/gh/pariad84/mwoya.js@v2.0.0/plugins/mwoya.data.min.mjs';
 
@@ -72,12 +72,12 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
     event: {
       click: () => {
         count += 1;
-        mw.render({ target: label, text: `Count: ${count}` });
+        mw.update({ target: label, text: `Count: ${count}` });
       }
     }
   });
 
-  mw.render({
+  mw.update({
     target: document.querySelector('#app'),
     children: [label, button]
   });
@@ -113,7 +113,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
     ]
   });
 
-  mw.render({ target: document.querySelector('#app'), children: app });
+  mw.update({ target: document.querySelector('#app'), children: app });
 </script>
 ```
 
@@ -121,7 +121,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 ```js
 // ES Modules
-import mw, { h, render } from 'mwoya.js';
+import mw, { h, update, list } from 'mwoya.js';
 import mwoyaStore from 'mwoya.js/store';
 import mwoyaData from 'mwoya.js/data';
 
@@ -143,10 +143,10 @@ mw.use({ plugin: mwoyaData });
 
 | File | Raw | Gzip | Format |
 |---|---:|---:|---|
-| `mwoya.js` | 33.50 KB | 7.18 KB | Browser Global / CJS (source) |
-| `mwoya.min.js` | 11.63 KB | 4.80 KB | Browser Global / CJS (minified) |
-| `mwoya.mjs` | 33.89 KB | 7.36 KB | ES Module |
-| `mwoya.min.mjs` | 11.90 KB | 4.93 KB | ES Module (minified) |
+| `mwoya.js` | 33.74 KB | 7.24 KB | Browser Global / CJS (source) |
+| `mwoya.min.js` | 11.99 KB | 4.89 KB | Browser Global / CJS (minified) |
+| `mwoya.mjs` | 34.14 KB | 7.43 KB | ES Module |
+| `mwoya.min.mjs` | 12.28 KB | 5.03 KB | ES Module (minified) |
 | `plugins/mwoya.store.js` | 12.58 KB | 2.75 KB | Browser Global / CJS (source) |
 | `plugins/mwoya.store.min.js` | 4.33 KB | 1.74 KB | Browser Global / CJS (minified) |
 | `plugins/mwoya.store.mjs` | 12.97 KB | 2.93 KB | ES Module |
@@ -193,9 +193,10 @@ mwoya.js/
 
 | Function | Purpose |
 |---|---|
-| `mw.h(spec)` | Create an HTML element (`children` accepts a single node/primitive or 1D array; `DocumentFragment` children are unpacked) |
+| `mw.h(spec)` | Create an HTML element (`children` and `class` accept a single value or flat 1D array; `DocumentFragment` children are unpacked) |
 | `mw.svg(spec)` | Create an SVG-namespace element (`svg`, `path`, `circle`, `title`, etc.) |
-| `mw.render(opt)` | Patch `target` in place or render a (keyed/unkeyed) `items` list |
+| `mw.update(opt)` | Patch a single `target` element in place or mount/replace its `children` (always returns `Element`) |
+| `mw.list(opt)` | Sync an `items` array/iterable into `target` with keyed LIS moves or unkeyed replace (always returns `Element[]`) |
 | `mw.clear({ target })` | Run cleanups on managed descendants and empty `target` |
 | `mw.destroy({ target })` | Run cleanups on `target` + descendants and remove `target` |
 | `mw.use({ plugin, options? })` | Register a plugin (e.g. `mwoyaStore`, `mwoyaData`) |

@@ -147,7 +147,7 @@
 (() => {
   'use strict';
 
-  const { h, svg, render } = mw;
+  const { h, svg, update, list } = mw;
   const BEST_KEY = 'mwoya_shooter_best_v1';
 
   // 논리 좌표계 (480 x 600) -> 실제 스테이지 크기에 비례 매핑
@@ -300,7 +300,7 @@
     state.enemies = [];
     state.powerups = [];
     state.sparks = [];
-    render({ target: refs.overlay, hidden: true });
+    update({ target: refs.overlay, hidden: true });
     renderHud(true);
     renderEntities();
   }
@@ -314,7 +314,7 @@
     refs.ovTitle.textContent = 'GAME OVER';
     refs.ovDesc.textContent = `최종 점수 ${state.score.toLocaleString('ko-KR')}점 (Wave ${state.wave}) · 최고 기록 ${state.best.toLocaleString('ko-KR')}점`;
     refs.ovBtn.textContent = '다시 도전하기';
-    render({ target: refs.overlay, hidden: false });
+    update({ target: refs.overlay, hidden: false });
     renderHud(true);
   }
 
@@ -463,17 +463,17 @@
   // 60fps 전용 경량 렌더 (HUD 제외, 오직 엔티티 좌표만 갱신)
   function renderEntities() {
     refs.player.style.transform = `translate3d(${(state.player.x * scaleX - 19).toFixed(1)}px, ${(state.player.y * scaleY - 19).toFixed(1)}px, 0)`;
-    render({ target: refs.player, classToggle: { invuln: state.invulnTimer > 0 } });
-    render({ target: refs.stage, classToggle: { 'hit-flash': state.hitFlash > 0 } });
+    update({ target: refs.player, classToggle: { invuln: state.invulnTimer > 0 } });
+    update({ target: refs.stage, classToggle: { 'hit-flash': state.hitFlash > 0 } });
 
     const scaled = (arr) => (scaleX === 1 && scaleY === 1)
       ? arr
       : arr.map((it) => ({ ...it, x: it.x * scaleX, y: it.y * scaleY }));
 
-    render({ target: refs.bulletLayer, items: scaled(state.bullets), key: 'id', create: createBulletNode });
-    render({ target: refs.enemyLayer, items: scaled(state.enemies), key: 'id', create: createEnemyNode });
-    render({ target: refs.fxLayer, items: scaled(state.powerups), key: 'id', create: createPowerupNode });
-    render({ target: refs.sparkLayer, items: scaled(state.sparks), key: 'id', create: createSparkNode });
+    list({ target: refs.bulletLayer, items: scaled(state.bullets), key: 'id', create: createBulletNode });
+    list({ target: refs.enemyLayer, items: scaled(state.enemies), key: 'id', create: createEnemyNode });
+    list({ target: refs.fxLayer, items: scaled(state.powerups), key: 'id', create: createPowerupNode });
+    list({ target: refs.sparkLayer, items: scaled(state.sparks), key: 'id', create: createSparkNode });
   }
 
   // HUD는 값이 바뀐 항목만 선택 갱신 (60fps 중 불필요한 텍스트 갱신 차단)
@@ -609,7 +609,7 @@
     ]
   });
 
-  render({ target: document.getElementById('app'), children: root });
+  update({ target: document.getElementById('app'), children: root });
   window.__SHOOTER_BENCH__ = { startGame, stepPhysics, renderEntities, renderHud, getState: () => state };
 })();
 </script>

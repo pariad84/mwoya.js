@@ -3,6 +3,7 @@ import mw = require('./mwoya.js');
 export type {
   MwChildItem,
   MwChild,
+  MwClassItem,
   MwClassValue,
   MwUnitlessCssProp,
   MwCssLengthOrStringProp,
@@ -22,9 +23,9 @@ export type {
   MwGenericSpec,
   MwKeyedItemResult,
   MwNullableTarget,
-  MwRenderPatchOptions,
-  MwRenderKeyedListOptions,
-  MwRenderListOptions,
+  MwUpdateOptions,
+  MwListKeyedOptions,
+  MwListOptions,
   MwTargetOption,
   MwPluginContext,
   MwUseOptions,
@@ -34,7 +35,8 @@ export type {
 export declare const version: mw.MwInstance['version'];
 export declare const h: mw.MwInstance['h'];
 export declare const svg: mw.MwInstance['svg'];
-export declare const render: mw.MwInstance['render'];
+export declare const update: mw.MwInstance['update'];
+export declare const list: mw.MwInstance['list'];
 export declare const clear: mw.MwInstance['clear'];
 export declare const destroy: mw.MwInstance['destroy'];
 export declare const use: mw.MwInstance['use'];

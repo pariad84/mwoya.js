@@ -22,7 +22,7 @@ const TARGETS = [
     mjs: 'mwoya.mjs',
     minMjs: 'mwoya.min.mjs',
     exportVar: 'mw',
-    namedExports: ['version', 'h', 'svg', 'render', 'clear', 'destroy', 'use', 'createInstance']
+    namedExports: ['version', 'h', 'svg', 'update', 'list', 'clear', 'destroy', 'use', 'createInstance']
   },
   {
     name: 'mwoya.store.js',

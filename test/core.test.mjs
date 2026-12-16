@@ -21,7 +21,7 @@ describe('mwoya.js core', () => {
       const el = inst.h({
         tag: 'div',
         id: 'card',
-        class: ['box', { active: true, hidden: false }],
+        class: ['box', true && 'active', false && 'hidden'],
         style: { width: '120px', opacity: 0.5, '--accent': '#4f46e5' },
         'data-id': '42',
         'aria-expanded': false,
@@ -72,7 +72,7 @@ describe('mwoya.js core', () => {
       assert.equal(btn.hasAttribute('disabled'), true);
       assert.equal(btn.getAttribute('hidden'), 'until-found');
 
-      inst.render({ target: btn, disabled: false, hidden: false });
+      inst.update({ target: btn, disabled: false, hidden: false });
       assert.equal(btn.hasAttribute('disabled'), false);
       assert.equal(btn.hasAttribute('hidden'), false);
 
@@ -110,7 +110,7 @@ describe('mwoya.js core', () => {
     });
   });
 
-  describe('mw.render() patching & text fast path', () => {
+  describe('mw.update() patching & text fast path', () => {
     it('preserves omitted keys and clears when null/false is passed', () => {
       let clicks = 0;
       const el = inst.h({
@@ -120,7 +120,7 @@ describe('mwoya.js core', () => {
         event: { click: () => { clicks += 1; } }
       });
 
-      inst.render({ target: el, classToggle: { active: true, primary: false }, style: { color: null } });
+      inst.update({ target: el, classToggle: { active: true, primary: false }, style: { color: null } });
       assert.equal(el.getAttribute('class'), 'btn active');
       assert.equal(el.style.color, '');
       assert.equal(el.style.padding, '8px');
@@ -128,7 +128,7 @@ describe('mwoya.js core', () => {
       el.dispatchEvent(new Event('click'));
       assert.equal(clicks, 1);
 
-      inst.render({ target: el, event: { click: null } });
+      inst.update({ target: el, event: { click: null } });
       el.dispatchEvent(new Event('click'));
       assert.equal(clicks, 1);
     });
@@ -138,11 +138,11 @@ describe('mwoya.js core', () => {
       const initialTextNode = label.firstChild;
       assert.equal(initialTextNode.nodeType, 3);
 
-      inst.render({ target: label, text: '1' });
+      inst.update({ target: label, text: '1' });
       assert.equal(label.firstChild, initialTextNode);
       assert.equal(label.textContent, '1');
 
-      inst.render({ target: label, text: '1' });
+      inst.update({ target: label, text: '1' });
       assert.equal(label.firstChild, initialTextNode);
 
       // Replacing managed element children with text must still trigger cleanup
@@ -151,18 +151,18 @@ describe('mwoya.js core', () => {
         tag: 'div',
         children: inst.h({ tag: 'span', text: 'child', ref: () => () => { cleaned += 1; } })
       });
-      inst.render({ target: box, text: 'plain' });
+      inst.update({ target: box, text: 'plain' });
       assert.equal(cleaned, 1);
       assert.equal(box.textContent, 'plain');
 
       // Passing text: null clears element
-      inst.render({ target: box, text: null });
+      inst.update({ target: box, text: null });
       assert.equal(box.textContent, '');
       assert.equal(box.childNodes.length, 0);
     });
 
     it('throws TypeError when target is a selector string and no-ops on null/undefined/false', () => {
-      assert.throws(() => inst.render({ target: '#app', text: 'hi' }), TypeError);
+      assert.throws(() => inst.update({ target: '#app', text: 'hi' }), TypeError);
       assert.throws(() => inst.clear({ target: '#app' }), TypeError);
       assert.throws(() => inst.destroy({ target: '#app' }), TypeError);
       assert.throws(() => inst.data.get({ target: '#app' }), TypeError);
@@ -170,8 +170,8 @@ describe('mwoya.js core', () => {
       const origWarn = console.warn;
       console.warn = () => {};
       try {
-        assert.equal(inst.render({ target: null, text: 'hi' }), null);
-        assert.equal(inst.render({ target: false, text: 'hi' }), false);
+        assert.equal(inst.update({ target: null, text: 'hi' }), null);
+        assert.equal(inst.update({ target: false, text: 'hi' }), false);
       } finally {
         console.warn = origWarn;
       }
@@ -197,8 +197,8 @@ describe('mwoya.js core', () => {
         return { el, update };
       };
 
-      const r1 = inst.render({
-        target: ul,
+      const r1 = inst.list({
+target: ul,
         items: [
           { id: 'a', label: 'A1' },
           { id: 'b', label: 'B1' },
@@ -213,8 +213,8 @@ describe('mwoya.js core', () => {
       assert.deepEqual(Array.from(ul.children).map((n) => n.textContent), ['A1', 'B1', 'C1']);
 
       // Reorder + update + remove 'b' + insert 'd'
-      const r2 = inst.render({
-        target: ul,
+      const r2 = inst.list({
+target: ul,
         items: [
           { id: 'c', label: 'C2' },
           { id: 'a', label: 'A2' },
@@ -231,8 +231,8 @@ describe('mwoya.js core', () => {
       assert.deepEqual(Array.from(ul.children).map((n) => n.textContent), ['C2', 'A2', 'D1']);
 
       // Empty state tears down all remaining items
-      inst.render({
-        target: ul,
+      inst.list({
+target: ul,
         items: [],
         key: 'id',
         create: createRow,
@@ -248,8 +248,8 @@ describe('mwoya.js core', () => {
       let rolledBack = 0;
 
       assert.throws(() => {
-        inst.render({
-          target: ul,
+        inst.list({
+target: ul,
           items: [1, 2, 3],
           key: (x) => x,
           create: (x) => {
@@ -276,7 +276,7 @@ describe('mwoya.js core', () => {
       });
       const root = inst.h({ tag: 'section', children: [wrapper] });
 
-      inst.render({ target: root, children: [kept] });
+      inst.update({ target: root, children: [kept] });
       assert.equal(root.childNodes.length, 1);
       assert.equal(root.firstChild, kept);
       assert.deepEqual(log, ['sibling', 'wrapper']);
@@ -302,8 +302,8 @@ describe('mwoya.js core', () => {
             el.textContent = next.label;
             if (!triggered && next.label === 'A-stale') {
               triggered = true;
-              inst.render({
-                target: ul,
+              inst.list({
+target: ul,
                 items: [{ id: 1, label: 'A-latest' }, { id: 3, label: 'C-latest' }],
                 key: 'id',
                 create: makeRow
@@ -313,9 +313,10 @@ describe('mwoya.js core', () => {
         };
       };
 
-      inst.render({ target: ul, items: [{ id: 1, label: 'A-init' }], key: 'id', create: makeRow });
-      inst.render({
-        target: ul,
+      inst.list({
+target: ul, items: [{ id: 1, label: 'A-init' }], key: 'id', create: makeRow });
+      inst.list({
+target: ul,
         items: [{ id: 1, label: 'A-stale' }, { id: 2, label: 'B-stale' }],
         key: 'id',
         create: makeRow
@@ -348,7 +349,7 @@ describe('mwoya.js core', () => {
       const parent = inst.h({ tag: 'section' });
       const child = inst.h({ tag: 'span' });
       parent.appendChild(child);
-      inst.render({
+      inst.update({
         target: child,
         ref: () => {
           inst.clear({ target: parent });
@@ -364,8 +365,8 @@ describe('mwoya.js core', () => {
       const origWarn = console.warn;
       console.warn = (...args) => warns.push(args.join(' '));
       try {
-        inst.render({
-          target: ul,
+        inst.list({
+target: ul,
           items: [{ id: 1 }, { id: 1 }, { id: 1 }],
           key: 'id',
           create: (it) => inst.h({ tag: 'li', text: String(it.id) })
@@ -388,27 +389,33 @@ describe('mwoya.js core', () => {
       };
       const order = () => Array.from(ul.children).map((n) => n.textContent);
 
-      inst.render({ target: ul, items: ['B', 'C'], key: (x) => x, create });
+      inst.list({
+target: ul, items: ['B', 'C'], key: (x) => x, create });
       assert.deepEqual(order(), ['B', 'C']);
 
       // Append (prefix fast path)
-      inst.render({ target: ul, items: ['B', 'C', 'D', 'E'], key: (x) => x, create });
+      inst.list({
+target: ul, items: ['B', 'C', 'D', 'E'], key: (x) => x, create });
       assert.deepEqual(order(), ['B', 'C', 'D', 'E']);
 
       // Prepend (suffix fast path)
-      inst.render({ target: ul, items: ['A', 'B', 'C', 'D', 'E'], key: (x) => x, create });
+      inst.list({
+target: ul, items: ['A', 'B', 'C', 'D', 'E'], key: (x) => x, create });
       assert.deepEqual(order(), ['A', 'B', 'C', 'D', 'E']);
 
       // Middle insert (prefix + suffix meet)
-      inst.render({ target: ul, items: ['A', 'B', 'X', 'C', 'D', 'E'], key: (x) => x, create });
+      inst.list({
+target: ul, items: ['A', 'B', 'X', 'C', 'D', 'E'], key: (x) => x, create });
       assert.deepEqual(order(), ['A', 'B', 'X', 'C', 'D', 'E']);
 
       // Middle swap (narrowed LIS)
-      inst.render({ target: ul, items: ['A', 'B', 'C', 'X', 'D', 'E'], key: (x) => x, create });
+      inst.list({
+target: ul, items: ['A', 'B', 'C', 'X', 'D', 'E'], key: (x) => x, create });
       assert.deepEqual(order(), ['A', 'B', 'C', 'X', 'D', 'E']);
 
       // Full reverse (full LIS)
-      inst.render({ target: ul, items: ['E', 'D', 'X', 'C', 'B', 'A'], key: (x) => x, create });
+      inst.list({
+target: ul, items: ['E', 'D', 'X', 'C', 'B', 'A'], key: (x) => x, create });
       assert.deepEqual(order(), ['E', 'D', 'X', 'C', 'B', 'A']);
 
       // All original DOM nodes reused
@@ -441,7 +448,7 @@ describe('mwoya.js core', () => {
         text: 'old',
         ref: () => () => {
           log.push('old-cleaned');
-          inst.render({ target: box, children: fresh });
+          inst.update({ target: box, children: fresh });
         }
       });
       box.appendChild(old);
@@ -459,9 +466,9 @@ describe('mwoya.js core', () => {
       const fresh2 = inst.h({ tag: 'b', text: 'kept' });
       box2.appendChild(inst.h({
         tag: 'span',
-        ref: () => () => inst.render({ target: box2, children: fresh2 })
+        ref: () => () => inst.update({ target: box2, children: fresh2 })
       }));
-      inst.render({ target: box2, text: 'stale-text' });
+      inst.update({ target: box2, text: 'stale-text' });
       assert.equal(box2.firstChild, fresh2);
 
       // 3) Unkeyed render({ items }) with re-entrant render({ children })
@@ -470,10 +477,10 @@ describe('mwoya.js core', () => {
       const fresh3 = inst.h({ tag: 'em', text: 'winner' });
       box3.appendChild(inst.h({
         tag: 'span',
-        ref: () => () => inst.render({ target: box3, children: fresh3 })
+        ref: () => () => inst.update({ target: box3, children: fresh3 })
       }));
-      inst.render({
-        target: box3,
+      inst.list({
+target: box3,
         items: ['x'],
         create: (x) => inst.h({ tag: 'i', text: x, ref: () => () => staleCleaned.push(x) })
       });
@@ -486,7 +493,7 @@ describe('mwoya.js core', () => {
       // 1) video.muted DOM property
       const video = inst.h({ tag: 'video', muted: true });
       assert.equal(video.muted, true);
-      inst.render({ target: video, muted: false });
+      inst.update({ target: video, muted: false });
       assert.equal(video.muted, false);
 
       // 2) reconcileChildren with retained.size > 0 + re-entrant render in removed child's cleanup
@@ -495,10 +502,10 @@ describe('mwoya.js core', () => {
       const override = inst.h({ tag: 'p', text: 'override' });
       const drop = inst.h({
         tag: 'em',
-        ref: () => () => inst.render({ target: container, children: [override] })
+        ref: () => () => inst.update({ target: container, children: [override] })
       });
       container.append(kept, drop);
-      inst.render({ target: container, children: [kept] });
+      inst.update({ target: container, children: [kept] });
       assert.equal(container.childNodes.length, 1);
       assert.equal(container.firstChild, override);
 
@@ -507,9 +514,9 @@ describe('mwoya.js core', () => {
       let outerRefRan = false;
       box.appendChild(inst.h({
         tag: 'span',
-        ref: () => () => inst.render({ target: box, class: 'inner', text: 'inner' })
+        ref: () => () => inst.update({ target: box, class: 'inner', text: 'inner' })
       }));
-      inst.render({ target: box, class: 'outer', text: 'outer', ref: () => { outerRefRan = true; } });
+      inst.update({ target: box, class: 'outer', text: 'outer', ref: () => { outerRefRan = true; } });
       assert.equal(box.className, 'inner');
       assert.equal(box.textContent, 'inner');
       assert.equal(outerRefRan, false);
@@ -519,17 +526,17 @@ describe('mwoya.js core', () => {
       const target = inst.h({
         tag: 'div',
         ref: (el) => () => {
-          inst.render({ target: el, ref: () => () => log.push('inner-cleanup') });
+          inst.update({ target: el, ref: () => () => log.push('inner-cleanup') });
         }
       });
-      inst.render({
+      inst.update({
         target,
         ref: () => {
           log.push('outer-ref-should-not-run');
           return () => log.push('outer-cleanup');
         }
       });
-      inst.render({ target, ref: null });
+      inst.update({ target, ref: null });
       assert.deepEqual(log, ['inner-cleanup']);
     });
   });
@@ -552,7 +559,7 @@ describe('mwoya.js core', () => {
       list.querySelector('[data-id="2"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
       assert.deepEqual(clicks, ['1', '2']);
 
-      inst.render({ target: list, delegate: { 'click .item': null } });
+      inst.update({ target: list, delegate: { 'click .item': null } });
       list.querySelector('span').dispatchEvent(new MouseEvent('click', { bubbles: true }));
       assert.deepEqual(clicks, ['1', '2']);
     });
@@ -575,7 +582,7 @@ describe('mwoya.js core', () => {
       inst.attachLog(el, 'plugin-a');
 
       // Replacing ref must only run ref-1 and must NOT clobber plugin cleanups
-      inst.render({ target: el, ref: () => () => log.push('ref-2') });
+      inst.update({ target: el, ref: () => () => log.push('ref-2') });
       assert.deepEqual(log, ['ref-1']);
 
       // Unsubscribing plugin-b prevents it from running on destroy
@@ -640,7 +647,7 @@ describe('mwoya.js core', () => {
         this.el = inst.h({ tag: 'span', text: label });
       }
       update(label) {
-        inst.render({ target: this.el, text: label });
+        inst.update({ target: this.el, text: label });
       }
     }
 
@@ -652,7 +659,7 @@ describe('mwoya.js core', () => {
     assert.equal(wrap.childNodes[0], p.el);
 
     const listHost = inst.h({ tag: 'div' });
-    inst.render({
+    inst.list({
       target: listHost,
       items: ['one', 'two'],
       key: (_item, i) => i,
@@ -661,5 +668,59 @@ describe('mwoya.js core', () => {
     assert.equal(listHost.childNodes.length, 2);
     assert.equal(listHost.childNodes[0].textContent, 'one');
     assert.equal(listHost.childNodes[1].textContent, 'two');
+  });
+
+  it('rejects object and nested-array class values, propagates reconcileChildren cancellation, ignores blank delegate selectors, and skips empty() on re-entrant clear', () => {
+    assert.throws(() => inst.h({ tag: 'div', class: { active: true } }), TypeError);
+    assert.throws(() => inst.h({ tag: 'div', class: ['btn', { active: true }] }), TypeError);
+    assert.throws(() => inst.h({ tag: 'div', class: [['btn']] }), TypeError);
+
+    // Blank delegate selector does not register broken closest("") listener
+    const delHost = inst.h({
+      tag: 'div',
+      delegate: { 'click   ': () => {}, 'click .ok': () => {} },
+      children: inst.h({ tag: 'button', class: 'ok', text: 'go' })
+    });
+    assert.doesNotThrow(() => {
+      delHost.querySelector('button').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    // reconcileChildren re-entrancy stops applyProps from attaching stale ref/event
+    const host = inst.h({ tag: 'div' });
+    const kept = inst.h({ tag: 'span', text: 'kept' });
+    const fresh = inst.h({ tag: 'b', text: 'inner' });
+    let outerRefRan = false;
+    const oldChild = inst.h({
+      tag: 'span',
+      ref: () => () => inst.update({ target: host, children: [fresh] })
+    });
+    host.append(kept, oldChild);
+    inst.update({
+      target: host,
+      children: [kept],
+      ref: () => { outerRefRan = true; }
+    });
+    assert.equal(outerRefRan, false);
+    assert.equal(host.childNodes.length, 1);
+    assert.equal(host.firstChild, fresh);
+
+    // list({ items: [], empty }) skips calling empty() if clearTarget is superseded
+    const listBox = inst.h({ tag: 'div' });
+    const replacement = inst.h({ tag: 'p', text: 'replaced' });
+    let emptyCalled = false;
+    listBox.appendChild(inst.h({
+      tag: 'span',
+      ref: () => () => inst.update({ target: listBox, children: [replacement] })
+    }));
+    inst.list({
+      target: listBox,
+      items: [],
+      empty: () => {
+        emptyCalled = true;
+        return inst.h({ tag: 'p', text: 'empty' });
+      }
+    });
+    assert.equal(emptyCalled, false);
+    assert.equal(listBox.firstChild, replacement);
   });
 });

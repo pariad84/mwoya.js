@@ -16,7 +16,8 @@ mw.use({
 
 const btn: HTMLButtonElement = mw.h({
   tag: 'button',
-  class: ['btn', { active: true }],
+  class: ['btn', true && 'active'],
+  classToggle: { active: true },
   style: { width: '100px', opacity: 0.9, '--x': '1px' },
   event: { click: (e: MouseEvent) => { void e.clientX; } }
 });
@@ -31,8 +32,8 @@ const unsub: () => void = store.watch(
   { immediate: true }
 );
 
-mw.render({ target: btn, text: 'clicked', classToggle: { active: false } });
-mw.render({
+const updatedBtn: HTMLButtonElement = mw.update({ target: btn, text: 'clicked', classToggle: { active: false } });
+const listNodes: HTMLLIElement[] = mw.list({
   target: document.body,
   items: [{ id: 1, name: 'a' }],
   key: 'id',
@@ -42,6 +43,8 @@ mw.render({
   })
 });
 
+void updatedBtn;
+void listNodes;
 void circle;
 void anim;
 const handle = { el: btn, focus: () => btn.focus() };
@@ -50,6 +53,8 @@ mw.h({ tag: 'div', children: [handle.el] });
 mw.h({ tag: 'div', children: [handle] });
 // @ts-expect-error nested arrays are not allowed in children
 mw.h({ tag: 'div', children: [[btn]] });
+// @ts-expect-error object syntax is not allowed in class (use classToggle)
+mw.h({ tag: 'div', class: ['btn', { active: true }] });
 
 const getDoubled: () => number = store.derive((s) => s.count, (c) => c * 2);
 const unsubAbort: () => void = store.watch(

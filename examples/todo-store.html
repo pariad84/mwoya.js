@@ -35,7 +35,7 @@
   <script>
     mw.use({ plugin: mwoyaStore });
     mw.use({ plugin: mwoyaData });
-    const { h, render, data } = mw;
+    const { h, update, list, data } = mw;
 
     let nextId = 4;
     const store = mw.store.create({
@@ -59,14 +59,14 @@
           h({ tag: 'button', type: 'button', class: 'del', text: 'Delete' })
         ]
       });
-      function update(item) {
+      function sync(item) {
         el.dataset.id = String(item.id);
-        render({ target: el, classToggle: { done: item.done } });
-        render({ target: refs.cb, checked: item.done });
+        update({ target: el, classToggle: { done: item.done } });
+        update({ target: refs.cb, checked: item.done });
         refs.label.textContent = item.text;
       }
-      update(initialItem);
-      return { el, update };
+      sync(initialItem);
+      return { el, update: sync };
     }
 
     const refs = {};
@@ -75,7 +75,7 @@
       class: 'card',
       children: [
         h({ tag: 'h1', text: 'mwoya.js Todo' }),
-        h({ tag: 'p', class: 'sub', text: 'Zero-build core + mwoya.store.js (keyed render, delegate, watch)' }),
+        h({ tag: 'p', class: 'sub', text: 'Zero-build core + mwoya.store.js (keyed list, delegate, watch)' }),
         h({
           tag: 'form',
           event: {
@@ -111,7 +111,7 @@
                   text: f[0].toUpperCase() + f.slice(1),
                   ref: (btn) => store.watch(
                     (s) => s.filter === f,
-                    (active) => render({ target: btn, classToggle: { active } }),
+                    (active) => update({ target: btn, classToggle: { active } }),
                     { immediate: true }
                   )
                 })
@@ -141,7 +141,7 @@
               (s) => s.items.filter((it) =>
                 s.filter === 'all' ? true : (s.filter === 'done' ? it.done : !it.done)
               ),
-              (visible) => render({
+              (visible) => list({
                 target: ul,
                 items: visible,
                 key: 'id',
@@ -170,7 +170,7 @@
       ]
     });
 
-    render({ target: document.querySelector('#app'), children: app });
+    update({ target: document.querySelector('#app'), children: app });
   </script>
 </body>
 </html>
