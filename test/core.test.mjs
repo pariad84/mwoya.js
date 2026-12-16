@@ -591,6 +591,14 @@ target: box3,
 
       inst.destroy({ target: el });
       assert.deepEqual(log, ['ref-1', 'plugin-a', 'ref-2']);
+
+      inst.use({
+        plugin: ({ addCleanup }) => {
+          assert.throws(() => addCleanup(document.createTextNode('hi'), () => {}), TypeError);
+          assert.throws(() => addCleanup(document.createComment('x'), () => {}), TypeError);
+          assert.doesNotThrow(() => addCleanup(null, () => {}));
+        }
+      });
     });
   });
 

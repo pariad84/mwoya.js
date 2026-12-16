@@ -817,9 +817,11 @@ const _mwoyaModule = { exports: {} };
         // =====================================================================
 
         function addCleanup(target, fn) {
-            if (!validateTarget(target, 'addCleanup') || typeof fn !== 'function') {
-                return () => {};
+            if (!validateTarget(target, 'addCleanup')) return () => {};
+            if (target.nodeType !== 1) {
+                throw new TypeError('[mw] addCleanup() "target" must be an Element');
             }
+            if (typeof fn !== 'function') return () => {};
             const meta = ensureMeta(target);
             (meta.cleanups || (meta.cleanups = [])).push(fn);
             let active = true;
