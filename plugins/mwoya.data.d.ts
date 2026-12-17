@@ -6,9 +6,8 @@ import mw = require('../mwoya');
 
 declare namespace mwoyaData {
   export interface MwDataGetOptions {
+    /** Collected like native `FormData`: disabled controls are skipped, `number`/`range` inputs return `number` (empty -> `null`). */
     target: mw.MwNullableTarget<Element | Document | DocumentFragment>;
-    /** Convert `input[type="number"]` and `input[type="range"]` to `number` (empty string -> `null`). */
-    coerce?: boolean;
   }
 
   export interface MwDataSetOptions<E extends Element | Document | DocumentFragment = Element> {

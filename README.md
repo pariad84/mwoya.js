@@ -9,7 +9,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
 - **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`)
 - **Fast keyed lists**: `mw.list()` with Longest Increasing Subsequence (LIS) minimal DOM moves (same key = same DOM node; optional `{ el, update }` for changing content)
-- **Tiny footprint**: `mwoya.min.js` is **4.86 KB gzipped** (11.96 KB minified)
+- **Tiny footprint**: `mwoya.min.js` is **4.90 KB gzipped** (12.08 KB minified)
 - **Optional official plugins**:
   - `plugins/mwoya.store.js` (**1.74 KB gzipped**) — microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
   - `plugins/mwoya.data.js` (**1.39 KB gzipped**) — standard named HTML form-to-data binding (`get`, `set`, `clear`, zero custom `data-mw-*` attributes)
@@ -143,18 +143,18 @@ mw.use({ plugin: mwoyaData });
 
 | File | Raw | Gzip | Format |
 |---|---:|---:|---|
-| `mwoya.js` | 32.92 KB | 7.23 KB | Browser Global / CJS (source) |
-| `mwoya.min.js` | 11.96 KB | 4.86 KB | Browser Global / CJS (minified) |
-| `mwoya.mjs` | 33.32 KB | 7.41 KB | ES Module |
-| `mwoya.min.mjs` | 12.25 KB | 5.00 KB | ES Module (minified) |
+| `mwoya.js` | 33.24 KB | 7.27 KB | Browser Global / CJS (source) |
+| `mwoya.min.js` | 12.08 KB | 4.90 KB | Browser Global / CJS (minified) |
+| `mwoya.mjs` | 33.63 KB | 7.46 KB | ES Module |
+| `mwoya.min.mjs` | 12.37 KB | 5.04 KB | ES Module (minified) |
 | `plugins/mwoya.store.js` | 12.58 KB | 2.75 KB | Browser Global / CJS (source) |
 | `plugins/mwoya.store.min.js` | 4.33 KB | 1.74 KB | Browser Global / CJS (minified) |
 | `plugins/mwoya.store.mjs` | 12.97 KB | 2.93 KB | ES Module |
 | `plugins/mwoya.store.min.mjs` | 4.49 KB | 1.81 KB | ES Module (minified) |
-| `plugins/mwoya.data.js` | 7.29 KB | 2.00 KB | Browser Global / CJS (source) |
-| `plugins/mwoya.data.min.js` | 3.12 KB | 1.39 KB | Browser Global / CJS (minified) |
-| `plugins/mwoya.data.mjs` | 7.68 KB | 2.17 KB | ES Module |
-| `plugins/mwoya.data.min.mjs` | 3.28 KB | 1.47 KB | ES Module (minified) |
+| `plugins/mwoya.data.js` | 7.32 KB | 2.02 KB | Browser Global / CJS (source) |
+| `plugins/mwoya.data.min.js` | 3.15 KB | 1.39 KB | Browser Global / CJS (minified) |
+| `plugins/mwoya.data.mjs` | 7.71 KB | 2.19 KB | ES Module |
+| `plugins/mwoya.data.min.mjs` | 3.31 KB | 1.47 KB | ES Module (minified) |
 
 Regenerate artifacts, print SRI (`sha384`) hashes, and run all tests & type checks:
 
@@ -217,7 +217,7 @@ mwoya.js/
 
 Register via `mw.use({ plugin: mwoyaData })` (or call `mwoyaData.get/set/clear` standalone). Works strictly on standard named HTML form controls (`input[name]`, `select[name]`, `textarea[name]`) with zero custom `data-mw-*` attributes:
 
-- `mw.data.get({ target, coerce? })` — Collect form values inside `target` (supports multi-checkbox arrays, radio groups, file lists, `select[multiple]`; pass `coerce: true` to parse `type="number"`/`range` to `Number` with empty string -> `null`).
+- `mw.data.get({ target })` — Collect form values inside `target` like native `FormData` (skips disabled controls; supports multi-checkbox arrays, radio groups, file lists, `select[multiple]`; `type="number"`/`range` return `Number`, empty -> `null`).
 - `mw.data.set({ target, values })` — Populate matching named controls inside `target`.
 - `mw.data.clear({ target, includeHidden? })` — Reset controls inside `target` (preserves `<input type="hidden">` by default; pass `includeHidden: true` to clear hidden inputs too).
 

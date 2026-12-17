@@ -22,8 +22,8 @@ const rows: HTMLLIElement[] = list({
   key: 'id',
   create: (it) => ({ el: h({ tag: 'li', text: it.name }), update: (n) => { void n.name; } })
 });
-const values: Record<string, unknown> = mw.data.get({ target: div, coerce: true });
-const values2: Record<string, unknown> = dataGet({ target: div, coerce: true });
+const values: Record<string, unknown> = mw.data.get({ target: div });
+const values2: Record<string, unknown> = dataGet({ target: div });
 dataSet({ target: div, values: { a: 1 } });
 dataClear({ target: div, includeHidden: true });
 clear({ target: div });

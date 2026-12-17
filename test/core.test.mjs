@@ -488,6 +488,10 @@ target: ul, items: ['E', 'D', 'X', 'C', 'B', 'A'], key: (x) => x, create });
       assert.throws(() => inst.list({ target: box3, items: ['x'], create: (x) => inst.h({ tag: 'i', text: x }) }), TypeError);
       assert.throws(() => inst.list({ target: box3, items: [], key: '', create: () => inst.h({ tag: 'i' }) }), TypeError);
       assert.throws(() => inst.list({ target: box3, items: [], key: 'id' }), TypeError);
+      // empty accepts only text or a factory (pre-built nodes would lose listeners after cleanup)
+      assert.throws(() => inst.list({ target: box3, items: [], key: 'id', create: () => inst.h({ tag: 'i' }), empty: inst.h({ tag: 'p' }) }), TypeError);
+      inst.list({ target: box3, items: [], key: 'id', create: () => inst.h({ tag: 'i' }), empty: 'Nothing' });
+      assert.equal(box3.textContent, 'Nothing');
     });
 
     it('sets muted as a DOM property and guards retained reconcileChildren, applyProps, and prevCleanup re-entrancy', () => {

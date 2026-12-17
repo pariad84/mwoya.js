@@ -21,7 +21,7 @@ describe('mwoya.data.js plugin', () => {
     await dom.teardown();
   });
 
-  it('gets, sets, and clears standard named form controls with coerce', () => {
+  it('gets, sets, and clears standard named form controls with automatic number coercion', () => {
     const form = inst.h({
       tag: 'form',
       children: [
@@ -57,7 +57,7 @@ describe('mwoya.data.js plugin', () => {
       ]
     });
 
-    const snapshot = inst.data.get({ target: form, coerce: true });
+    const snapshot = inst.data.get({ target: form });
     assert.deepEqual(snapshot, {
       title: 'Hello',
       qty: 5,
@@ -75,13 +75,13 @@ describe('mwoya.data.js plugin', () => {
       target: form,
       values: { title: 'Updated', qty: 9, tags: ['dom'], mode: 'a', skills: ['css'], note: 'edited' }
     });
-    assert.equal(inst.data.get({ target: form, coerce: true }).title, 'Updated');
+    assert.equal(inst.data.get({ target: form }).title, 'Updated');
     assert.deepEqual(inst.data.get({ target: form }).tags, ['dom']);
     assert.deepEqual(inst.data.get({ target: form }).skills, ['css']);
     assert.equal(inst.data.get({ target: form }).note, 'edited');
 
     inst.data.clear({ target: form });
-    const cleared = inst.data.get({ target: form, coerce: true });
+    const cleared = inst.data.get({ target: form });
     assert.equal(cleared.title, '');
     assert.equal(cleared.token, 'sec', 'hidden input preserved by default');
     assert.equal(cleared.role, 'user', 'select resets to first option');
@@ -89,6 +89,22 @@ describe('mwoya.data.js plugin', () => {
 
     inst.data.clear({ target: form, includeHidden: true });
     assert.equal(inst.data.get({ target: form }).token, '');
+  });
+
+  it('skips disabled controls and controls inside a disabled fieldset like native FormData', () => {
+    const form = inst.h({
+      tag: 'form',
+      children: [
+        inst.h({ tag: 'input', type: 'text', name: 'on', value: 'yes' }),
+        inst.h({ tag: 'input', type: 'text', name: 'off', value: 'no', disabled: true }),
+        inst.h({
+          tag: 'fieldset',
+          disabled: true,
+          children: [inst.h({ tag: 'input', type: 'number', name: 'inner', value: '3' })]
+        })
+      ]
+    });
+    assert.deepEqual(inst.data.get({ target: form }), { on: 'yes' });
   });
 
   it('works standalone and validates target strictly', () => {

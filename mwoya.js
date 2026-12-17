@@ -673,6 +673,11 @@
                 if (typeof createFn !== 'function') {
                     throw new TypeError('[mw] list() requires a "create" function');
                 }
+                const emptyOpt = opt.empty;
+                const emptyType = typeof emptyOpt;
+                if (emptyOpt != null && emptyOpt !== false && emptyType !== 'string' && emptyType !== 'number' && emptyType !== 'function') {
+                    throw new TypeError('[mw] list() "empty" must be a string, number, or factory function () => node');
+                }
 
                 if (activeClears.size) activeClears.delete(target);
 
@@ -680,10 +685,8 @@
                 const items = rawItems == null ? [] : (Array.isArray(rawItems) ? rawItems : Array.from(rawItems));
                 if (items.length === 0) {
                     if (!clearTarget(target)) return [];
-                    const empty = (opt.empty !== undefined && opt.empty !== null && opt.empty !== false)
-                        ? (typeof opt.empty === 'function' ? opt.empty() : opt.empty)
-                        : null;
-                    if (empty !== null) reconcileChildren(target, empty, false);
+                    const empty = emptyType === 'function' ? emptyOpt() : emptyOpt;
+                    if (empty != null && empty !== false) reconcileChildren(target, empty, false);
                     return [];
                 }
 

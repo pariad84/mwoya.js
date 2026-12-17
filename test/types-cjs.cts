@@ -8,7 +8,7 @@ mw.use({
   plugin: ({ mw: m, addCleanup }) => {
     const el = m.h({ tag: 'div', text: 'hi' });
     const off: () => void = addCleanup(el, () => {});
-    const snap: Record<string, unknown> = m.data.get({ target: el, coerce: true });
+    const snap: Record<string, unknown> = m.data.get({ target: el });
     void snap;
     off();
   }
@@ -55,6 +55,8 @@ mw.h({ tag: 'div', children: [handle] });
 mw.h({ tag: 'div', children: [[btn]] });
 // @ts-expect-error object syntax is not allowed in class (use classToggle)
 mw.h({ tag: 'div', class: ['btn', { active: true }] });
+// @ts-expect-error empty must be text or a factory, not a pre-built node
+mw.list({ target: document.body, items: [{ id: 1 }], key: 'id', create: () => btn, empty: btn });
 // @ts-expect-error key is required in mw.list()
 mw.list({ target: document.body, items: [{ id: 1 }], create: () => btn });
 
