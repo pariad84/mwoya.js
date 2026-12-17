@@ -8,7 +8,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 - **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly (`mw.h()` for HTML, `mw.svg()` for SVG); explicit updates (`mw.update`) and list syncing (`mw.list`) without hidden re-render cycles; explicit `comp.el` and 1D `children`/`class` arrays (no auto-unwrapping or recursive flattening)
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
 - **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`)
-- **Fast keyed lists**: `mw.list()` with Longest Increasing Subsequence (LIS) minimal DOM moves and `{ el, update }` reuse
+- **Fast keyed lists**: `mw.list()` with Longest Increasing Subsequence (LIS) minimal DOM moves (same key = same DOM node; optional `{ el, update }` for changing content)
 - **Tiny footprint**: `mwoya.min.js` is **4.86 KB gzipped** (11.96 KB minified)
 - **Optional official plugins**:
   - `plugins/mwoya.store.js` (**1.74 KB gzipped**) — microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration

@@ -716,15 +716,17 @@
                             console.warn(`[mw] duplicate key "${k}" in list()`);
                         }
                         const cand = prevMap && prevMap.get(k);
-                        const existing = (cand && cand.parentNode === target) ? cand : null;
-                        const itemMeta = existing && metaMap.get(existing);
-                        const itemUpdate = itemMeta && itemMeta.itemUpdate;
+                        const existing = (!isDuplicate && cand && cand.parentNode === target) ? cand : null;
 
-                        if (existing && !isDuplicate && itemUpdate) {
+                        if (existing) {
                             nextMap.set(k, existing);
                             keptSet.add(existing);
-                            try { itemUpdate(item, i); }
-                            catch (err) { console.error('[mw] error in update:', err); }
+                            const itemMeta = metaMap.get(existing);
+                            const itemUpdate = itemMeta && itemMeta.itemUpdate;
+                            if (itemUpdate) {
+                                try { itemUpdate(item, i); }
+                                catch (err) { console.error('[mw] error in update:', err); }
+                            }
                             ordered.push(existing);
                         } else {
                             const res = createFn(item, i);

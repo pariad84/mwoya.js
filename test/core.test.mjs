@@ -425,6 +425,18 @@ target: ul, items: ['E', 'D', 'X', 'C', 'B', 'A'], key: (x) => x, create });
       assert.equal(createdById.size, 6);
     });
 
+    it('keeps the same DOM node for the same key even when create() returns a bare node (no update)', () => {
+      const ul = inst.h({ tag: 'ul' });
+      let creates = 0;
+      const create = (x) => { creates += 1; return inst.h({ tag: 'li', text: x.label }); };
+      const r1 = inst.list({ target: ul, items: [{ id: 1, label: 'a' }, { id: 2, label: 'b' }], key: 'id', create });
+      const r2 = inst.list({ target: ul, items: [{ id: 2, label: 'b' }, { id: 1, label: 'a' }, { id: 3, label: 'c' }], key: 'id', create });
+      assert.equal(creates, 3);
+      assert.equal(r2[0], r1[1]);
+      assert.equal(r2[1], r1[0]);
+      assert.deepEqual(Array.from(ul.children).map((n) => n.textContent), ['b', 'a', 'c']);
+    });
+
     it('converts URL attribute values to string once to prevent TOCTOU bypass', () => {
       let calls = 0;
       const tricky = {
