@@ -438,7 +438,7 @@ target: ul, items: ['E', 'D', 'X', 'C', 'B', 'A'], key: (x) => x, create });
       assert.equal(a.getAttribute('href'), 'https://safe.test');
     });
 
-    it('preserves re-entrant render() content triggered inside mw.clear(), render({ text }), and unkeyed render()', () => {
+    it('preserves re-entrant update() content triggered inside mw.clear() / update({ text }) and enforces keyed-only list()', () => {
       // 1) mw.clear() with re-entrant render({ children })
       const box = inst.h({ tag: 'div' });
       const log = [];
@@ -471,22 +471,11 @@ target: ul, items: ['E', 'D', 'X', 'C', 'B', 'A'], key: (x) => x, create });
       inst.update({ target: box2, text: 'stale-text' });
       assert.equal(box2.firstChild, fresh2);
 
-      // 3) Unkeyed render({ items }) with re-entrant render({ children })
+      // 3) Keyed list() requires a non-empty key and create function upfront (even on empty items)
       const box3 = inst.h({ tag: 'div' });
-      const staleCleaned = [];
-      const fresh3 = inst.h({ tag: 'em', text: 'winner' });
-      box3.appendChild(inst.h({
-        tag: 'span',
-        ref: () => () => inst.update({ target: box3, children: fresh3 })
-      }));
-      inst.list({
-target: box3,
-        items: ['x'],
-        create: (x) => inst.h({ tag: 'i', text: x, ref: () => () => staleCleaned.push(x) })
-      });
-      assert.equal(box3.childNodes.length, 1);
-      assert.equal(box3.firstChild, fresh3);
-      assert.deepEqual(staleCleaned, ['x']);
+      assert.throws(() => inst.list({ target: box3, items: ['x'], create: (x) => inst.h({ tag: 'i', text: x }) }), TypeError);
+      assert.throws(() => inst.list({ target: box3, items: [], key: '', create: () => inst.h({ tag: 'i' }) }), TypeError);
+      assert.throws(() => inst.list({ target: box3, items: [], key: 'id' }), TypeError);
     });
 
     it('sets muted as a DOM property and guards retained reconcileChildren, applyProps, and prevCleanup re-entrancy', () => {
@@ -723,6 +712,8 @@ target: box3,
     inst.list({
       target: listBox,
       items: [],
+      key: 'id',
+      create: () => inst.h({ tag: 'p' }),
       empty: () => {
         emptyCalled = true;
         return inst.h({ tag: 'p', text: 'empty' });

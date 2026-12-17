@@ -48,6 +48,8 @@ h({ tag: 'section', children: [[div]] });
 h({ tag: 'section', class: { active: true } });
 // @ts-expect-error nested arrays are not allowed in class
 h({ tag: 'section', class: [['a']] });
+// @ts-expect-error key is required in list()
+list({ target: div, items: [{ id: 1 }], create: () => div });
 const derived: () => number = s.derive((st) => st.count, (c) => c + 1);
 const unsubSig = s.watch((st) => st.count, (_n, _p, _st, sig: AbortSignal) => { void sig.aborted; }, { abortable: true });
 

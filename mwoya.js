@@ -662,6 +662,18 @@
                 if (!isPlainObject(opt)) return [];
                 const target = opt.target;
                 if (!validateTarget(target, 'list')) return [];
+
+                const keySpec = (typeof opt.key === 'function' || (typeof opt.key === 'string' && opt.key.length > 0))
+                    ? opt.key
+                    : null;
+                if (!keySpec) {
+                    throw new TypeError('[mw] list() requires a "key" (string or function); use mw.update({ target, children }) for unkeyed replacement');
+                }
+                const createFn = opt.create;
+                if (typeof createFn !== 'function') {
+                    throw new TypeError('[mw] list() requires a "create" function');
+                }
+
                 if (activeClears.size) activeClears.delete(target);
 
                 const rawItems = opt.items;
@@ -675,123 +687,93 @@
                     return [];
                 }
 
-                const createFn = opt.create;
-                if (typeof createFn !== 'function') {
-                    throw new Error('[mw] list() requires a "create" function');
+                const parentMeta = ensureMeta(target);
+                const gen = (parentMeta.renderGen || 0) + 1;
+                parentMeta.renderGen = gen;
+                const prevMap = parentMeta.keyedNodes;
+                const nextMap = new Map();
+                const keptSet = new Set();
+                const ordered = [];
+                const newlyCreated = [];
+                let warnedDup = false;
+                const isStale = () => metaMap.get(target) !== parentMeta || parentMeta.renderGen !== gen;
+                const cleanupNew = () => {
+                    for (let j = newlyCreated.length - 1; j >= 0; j--) {
+                        if (newlyCreated[j].parentNode !== target) cleanupSubtree(newlyCreated[j]);
+                    }
+                };
+
+                try {
+                    for (let i = 0; i < items.length; i++) {
+                        const item = items[i];
+                        const rawKey = typeof keySpec === 'function'
+                            ? keySpec(item, i)
+                            : (item != null ? item[keySpec] : i);
+                        const k = String(rawKey);
+                        const isDuplicate = nextMap.has(k);
+                        if (isDuplicate && !warnedDup) {
+                            warnedDup = true;
+                            console.warn(`[mw] duplicate key "${k}" in list()`);
+                        }
+                        const cand = prevMap && prevMap.get(k);
+                        const existing = (cand && cand.parentNode === target) ? cand : null;
+                        const itemMeta = existing && metaMap.get(existing);
+                        const itemUpdate = itemMeta && itemMeta.itemUpdate;
+
+                        if (existing && !isDuplicate && itemUpdate) {
+                            nextMap.set(k, existing);
+                            keptSet.add(existing);
+                            try { itemUpdate(item, i); }
+                            catch (err) { console.error('[mw] error in update:', err); }
+                            ordered.push(existing);
+                        } else {
+                            const res = createFn(item, i);
+                            const el = extractCreatedNode(res);
+                            newlyCreated.push(el);
+                            if (res !== el && typeof res.update === 'function') {
+                                ensureMeta(el).itemUpdate = res.update;
+                            }
+                            if (!isDuplicate) nextMap.set(k, el);
+                            keptSet.add(el);
+                            ordered.push(el);
+                        }
+
+                        if (isStale()) {
+                            cleanupNew();
+                            return [];
+                        }
+                    }
+                } catch (err) {
+                    cleanupNew();
+                    throw err;
                 }
 
-                const keySpec = (typeof opt.key === 'function' || typeof opt.key === 'string') ? opt.key : null;
-
-                if (keySpec) {
-                    const parentMeta = ensureMeta(target);
-                    const gen = (parentMeta.renderGen || 0) + 1;
-                    parentMeta.renderGen = gen;
-                    const prevMap = parentMeta.keyedNodes;
-                    const nextMap = new Map();
-                    const keptSet = new Set();
-                    const ordered = [];
-                    const newlyCreated = [];
-                    let warnedDup = false;
-                    const isStale = () => metaMap.get(target) !== parentMeta || parentMeta.renderGen !== gen;
-                    const cleanupNew = () => {
-                        for (let j = newlyCreated.length - 1; j >= 0; j--) {
-                            if (newlyCreated[j].parentNode !== target) cleanupSubtree(newlyCreated[j]);
-                        }
-                    };
-
-                    try {
-                        for (let i = 0; i < items.length; i++) {
-                            const item = items[i];
-                            const rawKey = typeof keySpec === 'function'
-                                ? keySpec(item, i)
-                                : (item != null ? item[keySpec] : i);
-                            const k = String(rawKey);
-                            const isDuplicate = nextMap.has(k);
-                            if (isDuplicate && !warnedDup) {
-                                warnedDup = true;
-                                console.warn(`[mw] duplicate key "${k}" in list()`);
-                            }
-                            const cand = prevMap && prevMap.get(k);
-                            const existing = (cand && cand.parentNode === target) ? cand : null;
-                            const itemMeta = existing && metaMap.get(existing);
-                            const itemUpdate = itemMeta && itemMeta.itemUpdate;
-
-                            if (existing && !isDuplicate && itemUpdate) {
-                                nextMap.set(k, existing);
-                                keptSet.add(existing);
-                                try { itemUpdate(item, i); }
-                                catch (err) { console.error('[mw] error in update:', err); }
-                                ordered.push(existing);
-                            } else {
-                                const res = createFn(item, i);
-                                const el = extractCreatedNode(res);
-                                newlyCreated.push(el);
-                                if (res !== el && typeof res.update === 'function') {
-                                    ensureMeta(el).itemUpdate = res.update;
-                                }
-                                if (!isDuplicate) nextMap.set(k, el);
-                                keptSet.add(el);
-                                ordered.push(el);
-                            }
-
+                let hasRemovals = false;
+                for (let c = target.firstChild; c; c = c.nextSibling) {
+                    if (!keptSet.has(c)) {
+                        hasRemovals = true;
+                        break;
+                    }
+                }
+                if (hasRemovals) {
+                    const existingChildren = Array.from(target.childNodes);
+                    for (let i = existingChildren.length - 1; i >= 0; i--) {
+                        const child = existingChildren[i];
+                        if (!keptSet.has(child)) {
+                            cleanupSubtree(child);
                             if (isStale()) {
                                 cleanupNew();
                                 return [];
                             }
-                        }
-                    } catch (err) {
-                        cleanupNew();
-                        throw err;
-                    }
-
-                    let hasRemovals = false;
-                    for (let c = target.firstChild; c; c = c.nextSibling) {
-                        if (!keptSet.has(c)) {
-                            hasRemovals = true;
-                            break;
+                            if (child.parentNode === target) target.removeChild(child);
                         }
                     }
-                    if (hasRemovals) {
-                        const existingChildren = Array.from(target.childNodes);
-                        for (let i = existingChildren.length - 1; i >= 0; i--) {
-                            const child = existingChildren[i];
-                            if (!keptSet.has(child)) {
-                                cleanupSubtree(child);
-                                if (isStale()) {
-                                    cleanupNew();
-                                    return [];
-                                }
-                                if (child.parentNode === target) target.removeChild(child);
-                            }
-                        }
-                    }
-
-                    placeByLis(target, ordered);
-
-                    parentMeta.keyedNodes = nextMap;
-                    return ordered;
                 }
 
-                const frag = document.createDocumentFragment();
-                const created = [];
-                try {
-                    for (let i = 0; i < items.length; i++) {
-                        const el = extractCreatedNode(createFn(items[i], i));
-                        frag.appendChild(el);
-                        created.push(el);
-                    }
-                } catch (err) {
-                    for (let j = created.length - 1; j >= 0; j--) {
-                        cleanupSubtree(created[j]);
-                    }
-                    throw err;
-                }
-                if (!clearTarget(target)) {
-                    for (let j = created.length - 1; j >= 0; j--) cleanupSubtree(created[j]);
-                    return [];
-                }
-                if (frag.firstChild) target.appendChild(frag);
-                return created;
+                placeByLis(target, ordered);
+
+                parentMeta.keyedNodes = nextMap;
+                return ordered;
             },
 
             clear(opt) {

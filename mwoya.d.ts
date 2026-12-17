@@ -112,7 +112,7 @@ declare namespace mw {
   export interface MwBaseProps<E extends Element = Element> {
     /** Replaces the element's class list. Pass `null` or `false` on update to remove. */
     class?: MwClassValue;
-    /** Toggles space-separated classes without wiping existing ones (preferred on `render()` updates). */
+    /** Toggles space-separated classes without wiping existing ones (preferred on `update()`). */
     classToggle?: Record<string, boolean | null | undefined>;
     /**
      * Inline styles. No automatic `px` suffix is added: pass units for lengths
@@ -125,13 +125,13 @@ declare namespace mw {
     children?: MwChild;
     /** Sets `.value` on form controls (safe for clearing `input[type="file"]`). */
     value?: string | number | null;
-    /** DOM event listeners. Omitted keys are preserved on `render()`; pass `null`/`false` to remove. */
+    /** DOM event listeners. Omitted keys are preserved on `update()`; pass `null`/`false` to remove. */
     event?: MwEventMap | null | false;
     /** Delegated listeners keyed as `'event selector'` (e.g. `'click .item'`). */
     delegate?: MwDelegateMap | null | false;
     /**
      * Runs when the element is created/updated (before DOM connection in `mw.h()`).
-     * Return a cleanup function to run automatically on `destroy`/`clear`/`render` or `ref: null`.
+     * Return a cleanup function to run automatically on `destroy`/`clear`/`update`/`list` or `ref: null`.
      */
     ref?: MwRefCallback<E>;
     /** `hidden: 'until-found'` preserves the string; `true` sets `""`; falsy removes. */
@@ -187,20 +187,11 @@ declare namespace mw {
     target: MwNullableTarget<E>;
   }
 
-  export interface MwListKeyedOptions<T, E extends Node = Element> {
+  export interface MwListOptions<T, E extends Node = Element> {
     target: MwNullableTarget<Element>;
     items: readonly T[] | Iterable<T> | null;
     key: (keyof T & string) | ((item: T, index: number) => string | number);
     create: (item: T, index: number) => MwKeyedItemResult<T, E> | E;
-    /** Fallback content when `items` is empty. Pass a factory `() => mw.h(...)` if the fallback has `event`/`delegate`/`ref` so listeners are recreated across empty -> populated -> empty transitions. */
-    empty?: MwChild | (() => MwChild);
-  }
-
-  export interface MwListOptions<T, E extends Node = Element> {
-    target: MwNullableTarget<Element>;
-    items: readonly T[] | Iterable<T> | null;
-    key?: undefined;
-    create: (item: T, index: number) => E | MwKeyedItemResult<T, E>;
     /** Fallback content when `items` is empty. Pass a factory `() => mw.h(...)` if the fallback has `event`/`delegate`/`ref` so listeners are recreated across empty -> populated -> empty transitions. */
     empty?: MwChild | (() => MwChild);
   }
@@ -239,8 +230,7 @@ declare namespace mw {
     update<E extends Element = Element>(opt: MwUpdateOptions<E> & { target: E }): E;
     update<E extends Element = Element>(opt: MwUpdateOptions<E>): MwNullableTarget<E>;
 
-    /** Sync an array/iterable of items into a target container (keyed LIS minimal moves or unkeyed replace). */
-    list<T, E extends Node = Element>(opt: MwListKeyedOptions<T, E>): E[];
+    /** Sync an array/iterable of items into a target container with keyed reuse and LIS minimal DOM moves. */
     list<T, E extends Node = Element>(opt: MwListOptions<T, E>): E[];
 
     /** Run cleanups on all managed descendants and empty `target` (keeps `target`). */

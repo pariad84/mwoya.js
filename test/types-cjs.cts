@@ -55,6 +55,8 @@ mw.h({ tag: 'div', children: [handle] });
 mw.h({ tag: 'div', children: [[btn]] });
 // @ts-expect-error object syntax is not allowed in class (use classToggle)
 mw.h({ tag: 'div', class: ['btn', { active: true }] });
+// @ts-expect-error key is required in mw.list()
+mw.list({ target: document.body, items: [{ id: 1 }], create: () => btn });
 
 const getDoubled: () => number = store.derive((s) => s.count, (c) => c * 2);
 const unsubAbort: () => void = store.watch(

@@ -1,6 +1,6 @@
 # mwoya.js v2.0.0 — LLM / Developer Quick Reference
 
-Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (8 public core functions, zero custom DOM attributes, ~4.89 KB gzipped minified / ~7.24 KB unminified).
+Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core — not declarative, no reactivity/signals/VDOM (8 public core functions, zero custom DOM attributes, ~4.86 KB gzipped minified / ~7.23 KB unminified).
 Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.exports` in CommonJS), `mwoya.mjs` / `mwoya.min.mjs` (ES Modules with default + named exports).
 
 ## Design Principles & Non-Goals (Respect When Editing or Extending)
@@ -16,7 +16,7 @@ Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.expo
 - `mw.h(spec)` — Create an HTML element (`document.createElement`). Always use `mw.svg()` for SVG elements.
 - `mw.svg(spec)` — Create an SVG-namespace element (`document.createElementNS`) for all SVG tags (`svg`, `path`, `circle`, `defs`, `linearGradient`, `title`, `animate`, etc. — pass exact SVG camelCase for tags like `linearGradient`, `clipPath`, `foreignObject`).
 - `mw.update({ target, ...props })` — Patch an existing `target` element in place or mount/replace its `children` (always returns `Element`).
-- `mw.list({ target, items, key?, create, empty? })` — Sync an `items` array/iterable into `target` with keyed LIS moves or unkeyed replace (always returns `Element[]`).
+- `mw.list({ target, items, key, create, empty? })` — Sync an `items` array/iterable into `target` with required `key` reuse and LIS minimal DOM moves (always returns `Element[]`). For simple unkeyed replacement, use `mw.update({ target, children: items.map(...) })`.
 - `mw.clear({ target })` — Run cleanups on all managed descendants and empty `target` (keeps `target`).
 - `mw.destroy({ target })` — Run cleanups on `target` and all managed descendants, then remove `target` from the DOM.
 - `mw.use({ plugin, options? })` — Extend `mw` via `plugin({ mw, options, addCleanup })`; returns `mw`. Use `addCleanup(target, fn)` inside plugins to attach independent teardown callbacks without colliding with user `ref` cleanups.
@@ -119,7 +119,7 @@ function Panel(store) {
 ## 4. Critical Rules & Pitfalls (Must Follow)
 
 1. **Omitted keys are preserved on `update()`**: `mw.update()` patches only the keys you pass. Passing `event: { click }` keeps any earlier `focus` listener; `event: {}` does nothing. To remove a property, listener, style key, or `ref` cleanup, explicitly pass `null` or `false` (e.g., `event: { focus: null }`, `event: null`, `style: { color: null }`, `ref: null`).
-2. **Preserving `<input>` focus & caret on list updates**: Non-keyed `mw.list()` replaces every node on every call and wipes input focus/caret. Always use `key` + `{ el, update }` for lists containing `<input>` (and for single containers, keep and re-pass the existing `<input>` DOM node in `children` instead of calling `mw.h({ tag: 'input' })` again).
+2. **Preserving `<input>` focus & caret on list updates**: `mw.update({ target, children: items.map(...) })` replaces nodes on every call and wipes input focus/caret. Use `mw.list()` (always keyed) with `{ el, update }` for lists containing `<input>` (and for single containers, keep and re-pass the existing `<input>` DOM node in `children` instead of calling `mw.h({ tag: 'input' })` again).
 3. **`mw.list()` owns the entire `target` container**: Any sibling nodes not returned by `items` are removed. Never place static headers or footers inside the same container passed to `mw.list()`.
 4. **Always use `coerce: true` for numeric form fields**: Without `coerce: true`, `<input type="number">` values come back as strings from `mw.data.get()`.
 5. **Updating `<a target>`**: Because `target` is the destination DOM node in `mw.update({ target, ... })`, set `<a target="_blank">` at creation with `mw.h()` or via `linkEl.setAttribute('target', '_blank')`.

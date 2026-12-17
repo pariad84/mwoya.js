@@ -24,7 +24,6 @@ export type {
   MwKeyedItemResult,
   MwNullableTarget,
   MwUpdateOptions,
-  MwListKeyedOptions,
   MwListOptions,
   MwTargetOption,
   MwPluginContext,

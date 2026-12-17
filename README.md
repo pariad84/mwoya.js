@@ -9,7 +9,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
 - **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`)
 - **Fast keyed lists**: `mw.list()` with Longest Increasing Subsequence (LIS) minimal DOM moves and `{ el, update }` reuse
-- **Tiny footprint**: `mwoya.min.js` is **4.89 KB gzipped** (11.99 KB minified)
+- **Tiny footprint**: `mwoya.min.js` is **4.86 KB gzipped** (11.96 KB minified)
 - **Optional official plugins**:
   - `plugins/mwoya.store.js` (**1.74 KB gzipped**) — microtask-batched pub/sub state, `watch(selector, fn, { abortable? })` with shallow equality, pull-based `derive(selector, compute)` memoization, and direct `ref` cleanup integration
   - `plugins/mwoya.data.js` (**1.39 KB gzipped**) — standard named HTML form-to-data binding (`get`, `set`, `clear`, zero custom `data-mw-*` attributes)
@@ -143,10 +143,10 @@ mw.use({ plugin: mwoyaData });
 
 | File | Raw | Gzip | Format |
 |---|---:|---:|---|
-| `mwoya.js` | 33.74 KB | 7.24 KB | Browser Global / CJS (source) |
-| `mwoya.min.js` | 11.99 KB | 4.89 KB | Browser Global / CJS (minified) |
-| `mwoya.mjs` | 34.14 KB | 7.43 KB | ES Module |
-| `mwoya.min.mjs` | 12.28 KB | 5.03 KB | ES Module (minified) |
+| `mwoya.js` | 32.92 KB | 7.23 KB | Browser Global / CJS (source) |
+| `mwoya.min.js` | 11.96 KB | 4.86 KB | Browser Global / CJS (minified) |
+| `mwoya.mjs` | 33.32 KB | 7.41 KB | ES Module |
+| `mwoya.min.mjs` | 12.25 KB | 5.00 KB | ES Module (minified) |
 | `plugins/mwoya.store.js` | 12.58 KB | 2.75 KB | Browser Global / CJS (source) |
 | `plugins/mwoya.store.min.js` | 4.33 KB | 1.74 KB | Browser Global / CJS (minified) |
 | `plugins/mwoya.store.mjs` | 12.97 KB | 2.93 KB | ES Module |
@@ -196,7 +196,7 @@ mwoya.js/
 | `mw.h(spec)` | Create an HTML element (`children` and `class` accept a single value or flat 1D array; `DocumentFragment` children are unpacked) |
 | `mw.svg(spec)` | Create an SVG-namespace element (`svg`, `path`, `circle`, `title`, etc.) |
 | `mw.update(opt)` | Patch a single `target` element in place or mount/replace its `children` (always returns `Element`) |
-| `mw.list(opt)` | Sync an `items` array/iterable into `target` with keyed LIS moves or unkeyed replace (always returns `Element[]`) |
+| `mw.list(opt)` | Sync an `items` array/iterable into `target` with required `key` reuse & LIS minimal moves (always returns `Element[]`; use `mw.update({ target, children: items.map(...) })` for unkeyed replacement) |
 | `mw.clear({ target })` | Run cleanups on managed descendants and empty `target` |
 | `mw.destroy({ target })` | Run cleanups on `target` + descendants and remove `target` |
 | `mw.use({ plugin, options? })` | Register a plugin (e.g. `mwoyaStore`, `mwoyaData`) |
