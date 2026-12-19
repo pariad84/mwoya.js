@@ -18,11 +18,12 @@ declare namespace mw {
     | null
     | undefined;
 
-  export type MwChild = MwChildItem | readonly MwChildItem[];
+  export type MwChild = MwChildItem | readonly MwChild[];
 
   export type MwClassItem = string | boolean | null | undefined;
 
-  export type MwClassValue = MwClassItem | readonly MwClassItem[];
+  export type MwClassToggleMap = Record<string, boolean | null | undefined>;
+  export type MwClassValue = MwClassItem | readonly MwClassValue[] | MwClassToggleMap;
 
   /**
    * CSS properties that legitimately accept unitless numbers in mwoya.js.
@@ -110,10 +111,12 @@ declare namespace mw {
     | null;
 
   export interface MwBaseProps<E extends Element = Element> {
-    /** Replaces the element's class list. Pass `null` or `false` on update to remove. */
+    /**
+     * String or (possibly nested) array replaces the element's class list.
+     * Plain object (`{ active: true, hidden: false }`) toggles specified classes while preserving existing ones.
+     * Pass `null` or `false` on update to remove.
+     */
     class?: MwClassValue;
-    /** Toggles space-separated classes without wiping existing ones (preferred on `update()`). */
-    classToggle?: Record<string, boolean | null | undefined>;
     /**
      * Inline styles. No automatic `px` suffix is added: pass units for lengths
      * (e.g. `width: '100px'`). Numbers are allowed only for unitless CSS properties.
@@ -121,7 +124,7 @@ declare namespace mw {
     style?: MwStyleValue;
     /** Safe `textContent` assignment (no HTML parsing). Prepended when combined with `children`. */
     text?: string | number | null | false;
-    /** Child node/text or 1D array of children (no nested arrays or `{ el }` unwrapping; booleans/null/undefined are skipped). */
+    /** Child node/text or (possibly nested) array of children (no `{ el }` unwrapping; booleans/null/undefined are skipped). */
     children?: MwChild;
     /** Sets `.value` on form controls (safe for clearing `input[type="file"]`). */
     value?: string | number | null;
@@ -183,21 +186,12 @@ declare namespace mw {
 
   export type MwNullableTarget<E extends Node = Element> = E | null | undefined | false;
 
-  export interface MwUpdateOptions<E extends Element = Element> extends MwBaseProps<E> {
-    target: MwNullableTarget<E>;
-  }
-
   export interface MwListOptions<T, E extends Node = Element> {
-    target: MwNullableTarget<Element>;
     items: readonly T[] | Iterable<T> | null;
     key: (keyof T & string) | ((item: T, index: number) => string | number);
     create: (item: T, index: number) => MwKeyedItemResult<T, E> | E;
     /** Fallback when `items` is empty: plain text, or a factory `() => mw.h(...)` (called fresh each time the list becomes empty). */
     empty?: string | number | null | false | (() => MwChild);
-  }
-
-  export interface MwTargetOption {
-    target: MwNullableTarget<Element>;
   }
 
   export interface MwPluginContext<O = unknown> {
@@ -226,18 +220,18 @@ declare namespace mw {
     svg<K extends keyof SVGElementTagNameMap>(spec: MwSvgSpec<K>): SVGElementTagNameMap[K];
     svg(spec: MwGenericSpec): SVGElement;
 
-    /** Patch an existing target element in place or mount/replace its children (omitted keys are preserved). */
-    update<E extends Element = Element>(opt: MwUpdateOptions<E> & { target: E }): E;
-    update<E extends Element = Element>(opt: MwUpdateOptions<E>): MwNullableTarget<E>;
+    /** Patch an existing element in place or mount/replace its children (omitted keys are preserved). */
+    update<E extends Element = Element>(el: E, props?: MwBaseProps<E>): E;
+    update<E extends Element = Element>(el: MwNullableTarget<E>, props?: MwBaseProps<E>): MwNullableTarget<E>;
 
-    /** Sync an array/iterable of items into a target container with keyed reuse and LIS minimal DOM moves. */
-    list<T, E extends Node = Element>(opt: MwListOptions<T, E>): E[];
+    /** Sync an array/iterable of items into a container element with keyed reuse and LIS minimal DOM moves. */
+    list<T, E extends Node = Element>(el: MwNullableTarget<Element>, opt: MwListOptions<T, E>): E[];
 
-    /** Run cleanups on all managed descendants and empty `target` (keeps `target`). */
-    clear(opt: MwTargetOption): void;
+    /** Run cleanups on all managed descendants and empty `el` (keeps `el`). */
+    clear(el: MwNullableTarget<Element>): void;
 
-    /** Run cleanups on `target` and all managed descendants, then remove `target` from DOM. */
-    destroy(opt: MwTargetOption): void;
+    /** Run cleanups on `el` and all managed descendants, then remove `el` from DOM. */
+    destroy(el: MwNullableTarget<Element>): void;
 
     /** Extend `mw` via a plugin function; returns `mw`. */
     use<O = unknown>(opt: MwUseOptions<O>): this;

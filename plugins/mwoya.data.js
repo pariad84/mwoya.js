@@ -4,14 +4,14 @@
  *
  * Features:
  * - Standard HTML form controls only (`input[name]`, `select[name]`, `textarea[name]`) — zero custom `data-mw-*` attributes
- * - `get({ target })`: collect values like native `FormData` (skips disabled controls; `number`/`range` -> `Number`, empty -> `null`)
- * - `set({ target, values })`: populate matching named controls (including multi-checkboxes, radios, and `select[multiple]`)
- * - `clear({ target, includeHidden? })`: reset controls (preserves `<input type="hidden">` by default)
+ * - `get(el)`: collect values like native `FormData` (skips disabled controls; `number`/`range` -> `Number`, empty -> `null`)
+ * - `set(el, values)`: populate matching named controls (including multi-checkboxes, radios, and `select[multiple]`)
+ * - `clear(el, { includeHidden? })`: reset controls (preserves `<input type="hidden">` by default)
  * - Zero dependencies; usable via `mw.use({ plugin: mwoyaData })` or standalone (`mwoyaData.get/set/clear`)
  *
  * Usage:
  *   mw.use({ plugin: mwoyaData });
- *   const values = mw.data.get({ target: formEl });
+ *   const values = mw.data.get(formEl);
  */
 (function (global) {
     'use strict';
@@ -68,13 +68,12 @@
         return { entries, checkboxCounts };
     }
 
-    function get(opt) {
-        const target = opt && opt.target;
+    function get(target) {
         if (!validateTarget(target, 'data.get')) return {};
         const result = {};
         const { entries, checkboxCounts } = collectDataControls(target);
         for (const [el, key, kind] of entries) {
-            if (el.disabled || el.closest('fieldset[disabled]')) continue;
+            if (el.disabled || (typeof el.matches === 'function' ? el.matches(':disabled') : el.closest('fieldset[disabled]'))) continue;
             if (kind === 'checkbox') {
                 if (checkboxCounts[key] > 1) {
                     if (!hasOwn.call(result, key) || !Array.isArray(result[key])) result[key] = [];
@@ -108,10 +107,8 @@
         return result;
     }
 
-    function set(opt) {
-        const target = opt && opt.target;
+    function set(target, values) {
         if (!validateTarget(target, 'data.set')) return target;
-        const values = opt && opt.values;
         if (!values) return target;
         const { entries, checkboxCounts } = collectDataControls(target);
         const setCache = Object.create(null);
@@ -141,8 +138,7 @@
         return target;
     }
 
-    function clear(opt) {
-        const target = opt && opt.target;
+    function clear(target, opt) {
         if (!validateTarget(target, 'data.clear')) return target;
         const includeHidden = Boolean(opt && opt.includeHidden);
         for (const [el, , kind] of collectDataControls(target).entries) {

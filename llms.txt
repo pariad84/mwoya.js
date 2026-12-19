@@ -5,7 +5,7 @@ Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.expo
 
 ## Design Principles & Non-Goals (Respect When Editing or Extending)
 
-- **Imperative & explicit**: No declarative templates, VDOM, signals, Proxies, or hidden re-renders. 1 function = 1 clear responsibility (`mw.h()` for HTML, `mw.svg()` for SVG, `mw.update()` for single-node patching/mounting, `mw.list()` for list syncing). Never add auto-magic (`SVG` auto-detection, auto-`px`, `{ el }` auto-unwrapping, or nested-array flattening).
+- **Imperative & explicit**: No declarative templates, VDOM, signals, Proxies, or hidden re-renders. 1 function = 1 clear responsibility (`mw.h()` for HTML, `mw.svg()` for SVG, `mw.update()` for single-node patching/mounting, `mw.list()` for list syncing). Never add auto-magic (`SVG` auto-detection, auto-`px`, or `{ el }` auto-unwrapping).
 - **Clean DOM via `WeakMap`**: Never stamp internal `data-*` attributes onto DOM nodes; keep lifecycle metadata in `WeakMap`.
 - **No `MutationObserver`**: Do not watch external `el.remove()` / `innerHTML` mutations. Tear down managed nodes via `mw.destroy()`/`mw.clear()`, and isolate third-party widgets inside a container cleaned up via `ref`.
 - **Not a sanitizer sandbox**: Keep `textContent`-only rendering + `javascript:`/`vbscript:` blocking on URL attrs; do not add false-positive blacklists (`BLOCKED_TAGS`, `data:`, `/^on[a-z]/i`).
@@ -15,21 +15,20 @@ Files: `mwoya.js` / `mwoya.min.js` (Global `window.mw` in browsers, `module.expo
 
 - `mw.h(spec)` — Create an HTML element (`document.createElement`). Always use `mw.svg()` for SVG elements.
 - `mw.svg(spec)` — Create an SVG-namespace element (`document.createElementNS`) for all SVG tags (`svg`, `path`, `circle`, `defs`, `linearGradient`, `title`, `animate`, etc. — pass exact SVG camelCase for tags like `linearGradient`, `clipPath`, `foreignObject`).
-- `mw.update({ target, ...props })` — Patch an existing `target` element in place or mount/replace its `children` (always returns `Element`).
-- `mw.list({ target, items, key, create, empty? })` — Sync an `items` array/iterable into `target` with required `key` reuse and LIS minimal DOM moves (always returns `Element[]`). Same key = same DOM node is kept; `create` may return a bare node (static rows) or `{ el, update }` (rows whose content changes). For simple unkeyed replacement, use `mw.update({ target, children: items.map(...) })`.
-- `mw.clear({ target })` — Run cleanups on all managed descendants and empty `target` (keeps `target`).
-- `mw.destroy({ target })` — Run cleanups on `target` and all managed descendants, then remove `target` from the DOM.
+- `mw.update(el, props)` — Patch an existing `el` element in place or mount/replace its `children` (always returns `Element`).
+- `mw.list(el, { items, key, create, empty? })` — Sync an `items` array/iterable into `el` with required `key` reuse and LIS minimal DOM moves (always returns `Element[]`). Same key = same DOM node is kept; `create` may return a bare node (static rows) or `{ el, update }` (rows whose content changes). For simple unkeyed replacement, use `mw.update(el, { children: items.map(...) })`.
+- `mw.clear(el)` — Run cleanups on all managed descendants and empty `el` (keeps `el`).
+- `mw.destroy(el)` — Run cleanups on `el` and all managed descendants, then remove `el` from the DOM.
 - `mw.use({ plugin, options? })` — Extend `mw` via `plugin({ mw, options, addCleanup })`; returns `mw`. Use `addCleanup(target, fn)` inside plugins to attach independent teardown callbacks without colliding with user `ref` cleanups.
 - `mw.createInstance()` — Create an isolated `mw` instance with its own `WeakMap` metadata registry.
 
 ## 2. Element / Update Spec Props (`mw.h`, `mw.svg`, `mw.update`)
 
 - `tag` (string, required in `h`/`svg`): Tag name.
-- `class`: `string | (string|boolean|null|undefined)[]` (flat 1D array only; replaces entire `class` attribute; `null`/`false` removes on update). Plain objects and nested arrays throw `TypeError` — use `classToggle` for object syntax.
-- `classToggle`: `Record<string, boolean>` (toggles classes without wiping existing ones).
+- `class`: `string | (string|boolean|null|undefined|nested[])[] | Record<string, boolean> | null | false` — string or array (nested arrays allowed) replaces the entire `class` attribute; plain object (`{ active: true, hidden: false }`) toggles specified classes while preserving existing ones (symmetric with `style`); `null`/`false` removes on update.
 - `style`: `Record<string, string|number|null|false> | string | null | false` (supports `--css-vars` via `setProperty`). **No automatic `px` suffix**: always pass units for lengths (e.g., `width: '100px'`, `padding: '12px'`), and use numbers only for unitless CSS properties (`opacity`, `zIndex`, `flex`, etc.).
 - `text`: Sets `textContent` (safe, no HTML parsing). When combined with `children`, `text` is prepended as a text node.
-- `children`: `Node | string | number | boolean | null | undefined` or a **1D array** of those items (`DocumentFragment` direct children are unpacked; booleans/null/undefined skipped). Nested arrays and plain objects (including `{ el }` component handles) throw `TypeError` — pass `comp.el` and spread arrays explicitly (`[header.el, ...rows]`).
+- `children`: `Node | string | number | boolean | null | undefined` or an array (nested arrays allowed) of those items (`DocumentFragment` direct children are unpacked; booleans/null/undefined skipped). Plain objects (including `{ el }` component handles) throw `TypeError` — pass `comp.el` explicitly.
 - `value`: Sets `.value` (safe for `input[type="file"]` clearing).
 - `event`: `{ [type]: fn | { handler, options } } | null | false`.
 - `delegate`: `{ ['event selector']: (e, matchedEl) => void | { handler, options } } | null | false`.
@@ -70,8 +69,7 @@ function Row(initialItem) {
   return { el, update: apply }; // Fast direct DOM updates, zero querySelector overhead
 }
 
-list({
-  target: listEl,
+list(listEl, {
   items: rows,
   key: 'id',
   create: Row,
@@ -120,15 +118,13 @@ function Panel(store) {
 
 1. **Omitted keys are preserved on `update()`**: `mw.update()` patches only the keys you pass. Passing `event: { click }` keeps any earlier `focus` listener; `event: {}` does nothing. To remove a property, listener, style key, or `ref` cleanup, explicitly pass `null` or `false` (e.g., `event: { focus: null }`, `event: null`, `style: { color: null }`, `ref: null`).
 2. **`mw.list()` owns the entire `target` container**: Any sibling nodes not returned by `items` are removed, so keep static headers/footers outside it. Same key keeps the same DOM node (input focus/caret preserved), while `mw.update({ children })` replaces nodes.
-3. **Updating `<a target>`**: Because `target` is the destination DOM node in `mw.update({ target, ... })`, set `<a target="_blank">` at creation with `mw.h()` or via `linkEl.setAttribute('target', '_blank')`.
-4. **Non-bubbling events in `delegate`**: For `focus`, `blur`, or `scroll`, pass `{ handler: fn, options: { capture: true } }`.
-5. **Never use raw `el.remove()` on managed nodes**: Always use `mw.destroy({ target: el })` so `ref` cleanups and listeners are torn down.
-6. **Built-in XSS guardrails**: No `innerHTML` API exists (`textContent` only), and `javascript:` / `vbscript:` URLs in URL attributes (`href`, `src`, `action`, `formaction`) are blocked automatically (use SVG2 `href` for SVG links). Do not pass untrusted external JSON directly as element specs — sanitize untrusted inputs at the application boundary or with CSP.
-7. **`ref` runs before DOM connection**: Inside `mw.h()`, `ref(el)` runs while `el.isConnected === false`. Defer `el.focus()`, layout measurement (`getBoundingClientRect`), or third-party chart mounting with `requestAnimationFrame(() => ...)` or `queueMicrotask(() => ...)`.
-8. **Do not mix nodes across `mw.createInstance()` instances**: Each instance owns an isolated `WeakMap`; `clear()`/`destroy()` on one instance will not run cleanups registered by another instance.
-9. **Use `class` for full replacement, `classToggle` for toggling**: `class` accepts only a string or flat 1D string array and replaces the element's entire class list; passing an object or nested array throws `TypeError`. Use `classToggle: { active: true }` whenever updating state classes while preserving existing ones.
-10. **`target` must be a DOM Node (never a selector string)**: Passing a CSS selector string (e.g. `target: '#app'`) or non-DOM object to `update()`, `list()`, `clear()`, `destroy()`, or `data.get/set/clear()` throws a `TypeError` — pass `document.querySelector('#app')`. `null`, `undefined`, and `false` (e.g. `cond && el`) safely no-op.
-11. **Pass explicit `comp.el` and flat 1D arrays in `children` and `class`**: `children` does not auto-unwrap `{ el }` handles, and neither `children` nor `class` recursively flattens nested arrays — both throw `TypeError`. Extract nodes explicitly (`comp.el`) and merge arrays with standard JS spread (`[header.el, ...rows]`).
+3. **Non-bubbling events in `delegate`**: For `focus`, `blur`, or `scroll`, pass `{ handler: fn, options: { capture: true } }`.
+4. **Never use raw `el.remove()` on managed nodes**: Always use `mw.destroy(el)` so `ref` cleanups and listeners are torn down.
+5. **Built-in XSS guardrails**: No `innerHTML` API exists (`textContent` only), and `javascript:` / `vbscript:` URLs in URL attributes (`href`, `src`, `action`, `formaction`) are blocked automatically (use SVG2 `href` for SVG links). Do not pass untrusted external JSON directly as element specs — sanitize untrusted inputs at the application boundary or with CSP.
+6. **`ref` runs before DOM connection**: Inside `mw.h()`, `ref(el)` runs while `el.isConnected === false`. Defer `el.focus()`, layout measurement (`getBoundingClientRect`), or third-party chart mounting with `requestAnimationFrame(() => ...)` or `queueMicrotask(() => ...)`.
+7. **Do not mix nodes across `mw.createInstance()` instances**: Each instance owns an isolated `WeakMap`; `clear()`/`destroy()` on one instance will not run cleanups registered by another instance.
+8. **First argument `el` must be a DOM Node (never a selector string)**: Passing a CSS selector string (e.g. `mw.update('#app', ...)`) or non-DOM object to `update()`, `list()`, `clear()`, `destroy()`, or `data.get/set/clear()` throws a `TypeError` — pass `document.querySelector('#app')`. `null`, `undefined`, and `false` (e.g. `cond && el`) safely no-op.
+9. **Pass explicit `comp.el` in `children`**: `children` does not auto-unwrap `{ el }` component handles — extract the DOM node explicitly (`comp.el`). Nested arrays in `children` and `class` are flattened automatically.
 
 ## 5. Official Plugin: `mwoya.store.js` (Optional Zero-Magic Store)
 
@@ -157,13 +153,13 @@ const badge = mw.h({
 
 Separate file (`plugins/mwoya.data.js` + `plugins/mwoya.data.d.ts`, ~1.39 KB gzipped minified / ~2.02 KB unminified). Register via `mw.use({ plugin: mwoyaData })` to attach `mw.data` (or call `mwoyaData.get/set/clear` standalone).
 
-- `mw.data.get({ target })` — Collect `input[name], select[name], textarea[name]` values inside `target` like native `FormData` (skips disabled controls, zero custom `data-mw-*` attributes). `type="number"`/`range` return `Number` (empty -> `null`).
-- `mw.data.set({ target, values })` — Populate matching named form controls inside `target`.
-- `mw.data.clear({ target, includeHidden? })` — Reset controls inside `target`. Single `<select>` resets to its first `<option>` value (or `''` if it has no options). Preserves `<input type="hidden">` by default; pass `includeHidden: true` to clear hidden inputs too.
+- `mw.data.get(el)` — Collect `input[name], select[name], textarea[name]` values inside `el` like native `FormData` (skips disabled controls, zero custom `data-mw-*` attributes). `type="number"`/`range` return `Number` (empty -> `null`).
+- `mw.data.set(el, values)` — Populate matching named form controls inside `el`.
+- `mw.data.clear(el, { includeHidden? })` — Reset controls inside `el`. Single `<select>` resets to its first `<option>` value (or `''` if it has no options). Preserves `<input type="hidden">` by default; pass `{ includeHidden: true }` to clear hidden inputs too.
 
 ```js
 mw.use({ plugin: mwoyaData });
-const values = mw.data.get({ target: formEl });
-mw.data.set({ target: formEl, values: { title: 'Hello' } });
-mw.data.clear({ target: formEl });
+const values = mw.data.get(formEl);
+mw.data.set(formEl, { title: 'Hello' });
+mw.data.clear(formEl);
 ```

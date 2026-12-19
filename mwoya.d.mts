@@ -4,6 +4,7 @@ export type {
   MwChildItem,
   MwChild,
   MwClassItem,
+  MwClassToggleMap,
   MwClassValue,
   MwUnitlessCssProp,
   MwCssLengthOrStringProp,
@@ -23,9 +24,7 @@ export type {
   MwGenericSpec,
   MwKeyedItemResult,
   MwNullableTarget,
-  MwUpdateOptions,
   MwListOptions,
-  MwTargetOption,
   MwPluginContext,
   MwUseOptions,
   MwInstance

@@ -704,7 +704,7 @@
       if (err) cls.push('cell-error');
       td.className = cls.join(' ');
       var viewCls = 'cell-view' + (typeof val === 'number' ? ' align-right' : '') + (raw.charAt(0) === '=' ? ' is-formula' : '');
-      render({ target: td, children: UI.box(viewCls, null, { text: formatDisplay(val, err, id) }) });
+      render(td, { children: UI.box(viewCls, null, { text: formatDisplay(val, err, id) }) });
       if (flash && td.classList) {
         td.classList.add('cell-flash');
         setTimeout(function () { if (td.classList) td.classList.remove('cell-flash'); }, 320);
@@ -751,7 +751,7 @@
           blur: function () { if (editingId === id) commitInline(); }
         }
       });
-      render({ target: td, children: editorEl });
+      render(td, { children: editorEl });
       if (typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(function () { if (editorEl && editorEl.focus) editorEl.focus(); });
       }
@@ -859,7 +859,7 @@
     UI.box('toast', null, { ref: function (n) { toastEl = n; } })
   ]);
 
-  render({ target: document.getElementById('app'), children: appShell });
+  render(document.getElementById('app'), { children: appShell });
 
   // Load saved data or default budget preset
   var initialData = PRESET_BUDGET;

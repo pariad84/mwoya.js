@@ -5,30 +5,24 @@
 import mw = require('../mwoya');
 
 declare namespace mwoyaData {
-  export interface MwDataGetOptions {
-    /** Collected like native `FormData`: disabled controls are skipped, `number`/`range` inputs return `number` (empty -> `null`). */
-    target: mw.MwNullableTarget<Element | Document | DocumentFragment>;
-  }
+  export type MwDataRoot = Element | Document | DocumentFragment;
 
-  export interface MwDataSetOptions<E extends Element | Document | DocumentFragment = Element> {
-    target: mw.MwNullableTarget<E>;
-    values: Record<string, unknown>;
-  }
-
-  export interface MwDataClearOptions<E extends Element | Document | DocumentFragment = Element> {
-    target: mw.MwNullableTarget<E>;
+  export interface MwDataClearOptions {
     /** Preserves `<input type="hidden">` by default; set `true` to clear hidden inputs too. */
     includeHidden?: boolean;
   }
 
   export interface MwDataApi {
     readonly version: string;
-    get(opt: MwDataGetOptions): Record<string, unknown>;
-    set<E extends Element | Document | DocumentFragment = Element>(
-      opt: MwDataSetOptions<E>
+    /** Collected like native `FormData`: disabled controls are skipped, `number`/`range` inputs return `number` (empty -> `null`). */
+    get(el: mw.MwNullableTarget<MwDataRoot>): Record<string, unknown>;
+    set<E extends MwDataRoot = Element>(
+      el: mw.MwNullableTarget<E>,
+      values: Record<string, unknown>
     ): mw.MwNullableTarget<E>;
-    clear<E extends Element | Document | DocumentFragment = Element>(
-      opt: MwDataClearOptions<E>
+    clear<E extends MwDataRoot = Element>(
+      el: mw.MwNullableTarget<E>,
+      opt?: MwDataClearOptions
     ): mw.MwNullableTarget<E>;
   }
 

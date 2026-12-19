@@ -1,8 +1,7 @@
 import mwoyaData = require('./mwoya.data.js');
 
 export type {
-  MwDataGetOptions,
-  MwDataSetOptions,
+  MwDataRoot,
   MwDataClearOptions,
   MwDataApi,
   MwDataPlugin

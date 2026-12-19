@@ -61,8 +61,8 @@
       });
       function sync(item) {
         el.dataset.id = String(item.id);
-        update({ target: el, classToggle: { done: item.done } });
-        update({ target: refs.cb, checked: item.done });
+        update(el, { class: { done: item.done } });
+        update(refs.cb, { checked: item.done });
         refs.label.textContent = item.text;
       }
       sync(initialItem);
@@ -81,11 +81,11 @@
           event: {
             submit: (e) => {
               e.preventDefault();
-              const { title } = data.get({ target: e.currentTarget });
+              const { title } = data.get(e.currentTarget);
               const text = String(title || '').trim();
               if (!text) return;
               store.set((s) => ({ ...s, items: [...s.items, { id: nextId++, text, done: false }] }));
-              data.clear({ target: e.currentTarget });
+              data.clear(e.currentTarget);
             }
           },
           children: [
@@ -111,7 +111,7 @@
                   text: f[0].toUpperCase() + f.slice(1),
                   ref: (btn) => store.watch(
                     (s) => s.filter === f,
-                    (active) => update({ target: btn, classToggle: { active } }),
+                    (active) => update(btn, { class: { active } }),
                     { immediate: true }
                   )
                 })
@@ -141,8 +141,7 @@
               (s) => s.items.filter((it) =>
                 s.filter === 'all' ? true : (s.filter === 'done' ? it.done : !it.done)
               ),
-              (visible) => list({
-                target: ul,
+              (visible) => list(ul, {
                 items: visible,
                 key: 'id',
                 create: TodoRow,
@@ -170,7 +169,7 @@
       ]
     });
 
-    update({ target: document.querySelector('#app'), children: app });
+    update(document.querySelector('#app'), { children: app });
   </script>
 </body>
 </html>

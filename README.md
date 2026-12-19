@@ -5,7 +5,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 **Design philosophy**: Not a declarative framework, and no reactive magic — no virtual DOM, no signals, no Proxies, no templates, and no compiler. You create real DOM nodes, update them explicitly when you want, and keep full control over execution order.
 
 - **8 public core functions**: `mw.h`, `mw.svg`, `mw.update`, `mw.list`, `mw.clear`, `mw.destroy`, `mw.use`, `mw.createInstance` (1 function = 1 clear responsibility & 1 return type, zero overloads)
-- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly (`mw.h()` for HTML, `mw.svg()` for SVG); explicit updates (`mw.update`) and list syncing (`mw.list`) without hidden re-render cycles; explicit `comp.el` and 1D `children`/`class` arrays (no auto-unwrapping or recursive flattening)
+- **Imperative & intuitive**: Real `HTMLElement`/`SVGElement` nodes returned directly (`mw.h()` for HTML, `mw.svg()` for SVG); explicit updates (`mw.update`) and list syncing (`mw.list`) without hidden re-render cycles; explicit `comp.el` (no `{ el }` auto-unwrapping); nested arrays in `children`/`class` and object-based `class` toggling supported
 - **Clean DOM**: Zero internal attributes added to your markup — cleanup tracking runs via an isolated `WeakMap`
 - **Safe by default**: No `innerHTML` (`textContent` only) and automatic `javascript:`/`vbscript:` URL blocking on URL attributes (`href`, `src`, `action`, `formaction`)
 - **Fast keyed lists**: `mw.list()` with Longest Increasing Subsequence (LIS) minimal DOM moves (same key = same DOM node; optional `{ el, update }` for changing content)
@@ -19,7 +19,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
 
 `mwoya.js` intentionally draws clear boundaries to stay tiny, predictable, and fast:
 
-- **No declarative or reactive magic**: No VDOM, signals, Proxies, template compilers, or hidden re-render cycles. You create real DOM nodes and update them explicitly (`mw.h()` for HTML, `mw.svg()` for SVG, `mw.update()` for single-node patching/mounting, `mw.list()` for list syncing, explicit CSS units with no auto-`px`, explicit `comp.el` and `[...rows]` with no `{ el }` auto-unwrapping or nested-array flattening).
+- **No declarative or reactive magic**: No VDOM, signals, Proxies, template compilers, or hidden re-render cycles. You create real DOM nodes and update them explicitly (`mw.h()` for HTML, `mw.svg()` for SVG, `mw.update()` for single-node patching/mounting, `mw.list()` for list syncing, explicit CSS units with no auto-`px`, explicit `comp.el` with no `{ el }` auto-unwrapping).
 - **Clean DOM via `WeakMap`**: Zero internal DOM attributes are written to your markup; listeners, `ref` cleanups, and keyed maps live in an isolated `WeakMap`.
 - **No `MutationObserver` / external DOM spying**: `mwoya.js` does not observe external `el.remove()` or `innerHTML = ''` mutations (which add overhead and break legitimate node moves). Always tear down managed nodes via `mw.destroy()`/`mw.clear()`, and isolate third-party widgets inside a dedicated container cleaned up in `ref`.
 - **Not an untrusted-JSON sanitizer**: Structural safety (`textContent` only, no `innerHTML`) plus `javascript:`/`vbscript:` URL blocking is built in, without false-positive tag/attribute blacklists (`script`, `data:`, `on*`). Sanitize untrusted inputs at the application boundary or with CSP.
@@ -72,15 +72,12 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
     event: {
       click: () => {
         count += 1;
-        mw.update({ target: label, text: `Count: ${count}` });
+        mw.update(label, { text: `Count: ${count}` });
       }
     }
   });
 
-  mw.update({
-    target: document.querySelector('#app'),
-    children: [label, button]
-  });
+  mw.update(document.querySelector('#app'), { children: [label, button] });
 </script>
 ```
 
@@ -113,7 +110,7 @@ Imperative, explicit, zero-dependency, zero-build Vanilla JS DOM UI core.
     ]
   });
 
-  mw.update({ target: document.querySelector('#app'), children: app });
+  mw.update(document.querySelector('#app'), { children: app });
 </script>
 ```
 
@@ -193,12 +190,12 @@ mwoya.js/
 
 | Function | Purpose |
 |---|---|
-| `mw.h(spec)` | Create an HTML element (`children` and `class` accept a single value or flat 1D array; `DocumentFragment` children are unpacked) |
+| `mw.h(spec)` | Create an HTML element (`children` and `class` accept single values or nested arrays; `class` also accepts `{ name: bool }` toggle maps; `DocumentFragment` children are unpacked) |
 | `mw.svg(spec)` | Create an SVG-namespace element (`svg`, `path`, `circle`, `title`, etc.) |
-| `mw.update(opt)` | Patch a single `target` element in place or mount/replace its `children` (always returns `Element`) |
-| `mw.list(opt)` | Sync an `items` array/iterable into `target` with required `key` reuse & LIS minimal moves (always returns `Element[]`; use `mw.update({ target, children: items.map(...) })` for unkeyed replacement) |
-| `mw.clear({ target })` | Run cleanups on managed descendants and empty `target` |
-| `mw.destroy({ target })` | Run cleanups on `target` + descendants and remove `target` |
+| `mw.update(el, props)` | Patch an existing `el` in place or mount/replace its `children` (always returns `Element`) |
+| `mw.list(el, opt)` | Sync an `items` array/iterable into `el` with required `key` reuse & LIS minimal moves (always returns `Element[]`; use `mw.update(el, { children: items.map(...) })` for unkeyed replacement) |
+| `mw.clear(el)` | Run cleanups on managed descendants and empty `el` |
+| `mw.destroy(el)` | Run cleanups on `el` + descendants and remove `el` |
 | `mw.use({ plugin, options? })` | Register a plugin (e.g. `mwoyaStore`, `mwoyaData`) |
 | `mw.createInstance()` | Create an isolated `mw` instance with its own `WeakMap` registry |
 
@@ -217,9 +214,9 @@ mwoya.js/
 
 Register via `mw.use({ plugin: mwoyaData })` (or call `mwoyaData.get/set/clear` standalone). Works strictly on standard named HTML form controls (`input[name]`, `select[name]`, `textarea[name]`) with zero custom `data-mw-*` attributes:
 
-- `mw.data.get({ target })` — Collect form values inside `target` like native `FormData` (skips disabled controls; supports multi-checkbox arrays, radio groups, file lists, `select[multiple]`; `type="number"`/`range` return `Number`, empty -> `null`).
-- `mw.data.set({ target, values })` — Populate matching named controls inside `target`.
-- `mw.data.clear({ target, includeHidden? })` — Reset controls inside `target` (preserves `<input type="hidden">` by default; pass `includeHidden: true` to clear hidden inputs too).
+- `mw.data.get(el)` — Collect form values inside `el` like native `FormData` (skips disabled controls; supports multi-checkbox arrays, radio groups, file lists, `select[multiple]`; `type="number"`/`range` return `Number`, empty -> `null`).
+- `mw.data.set(el, values)` — Populate matching named controls inside `el`.
+- `mw.data.clear(el, { includeHidden? })` — Reset controls inside `el` (preserves `<input type="hidden">` by default; pass `{ includeHidden: true }` to clear hidden inputs too).
 
 ## AI / LLM Usage
 

@@ -32,7 +32,7 @@
     const DOM_PROPS = toMap('checked selected multiple indeterminate muted');
     const BOOL_ATTRS = toMap('disabled hidden readonly required open autofocus autoplay controls loop novalidate reversed formnovalidate defer async ismap inert nomodule playsinline');
     const ENUM_BOOL_ATTRS = toMap('draggable spellcheck contenteditable');
-    const RESERVED_KEYS = toMap('tag class classToggle style text children value event delegate ref');
+    const RESERVED_KEYS = toMap('tag class style text children value event delegate ref');
 
     const DELEGATE_KEY_RE = /^\s*(\S+)\s+(\S[\s\S]*)$/;
 
@@ -154,28 +154,29 @@
         return el;
     }
 
+    function collectClassTokens(val, tokens) {
+        if (val === null || val === undefined || val === false || val === true) return;
+        if (typeof val === 'string') {
+            const trimmed = val.trim();
+            if (trimmed) tokens.push(trimmed);
+            return;
+        }
+        if (Array.isArray(val)) {
+            for (let i = 0; i < val.length; i++) collectClassTokens(val[i], tokens);
+            return;
+        }
+        throw new TypeError('[mw] invalid class item: expected string, array, null, undefined, or boolean');
+    }
+
     function normalizeClass(val) {
         if (typeof val === 'string') return val.trim();
         if (!val) return '';
         if (Array.isArray(val)) {
             const tokens = [];
-            for (let i = 0; i < val.length; i++) {
-                const item = val[i];
-                if (item === null || item === undefined || item === false || item === true) continue;
-                if (typeof item === 'string') {
-                    const trimmed = item.trim();
-                    if (trimmed) tokens.push(trimmed);
-                } else {
-                    throw new TypeError(
-                        Array.isArray(item)
-                            ? '[mw] nested arrays in class are not supported; spread them explicitly'
-                            : '[mw] invalid class item: expected string, null, undefined, or boolean (use classToggle for object syntax)'
-                    );
-                }
-            }
+            collectClassTokens(val, tokens);
             return tokens.join(' ');
         }
-        throw new TypeError('[mw] "class" must be a string, 1D string array, null, or false (use classToggle for object syntax)');
+        throw new TypeError('[mw] "class" must be a string, array, plain object, null, or false');
     }
 
     function applyClassToggle(el, map) {
@@ -364,6 +365,10 @@
 
         function pushChild(child, out) {
             if (child === null || child === undefined || child === false || child === true) return;
+            if (Array.isArray(child)) {
+                for (let i = 0; i < child.length; i++) pushChild(child[i], out);
+                return;
+            }
             if (isDomNode(child)) {
                 if (child.nodeType === 11) {
                     for (let n = child.firstChild; n; n = n.nextSibling) out.push(n);
@@ -374,9 +379,7 @@
                 out.push(document.createTextNode(String(child)));
             } else {
                 throw new TypeError(
-                    Array.isArray(child)
-                        ? '[mw] nested arrays in children are not supported; spread them explicitly (e.g. [...items])'
-                        : '[mw] invalid child: expected Node, string, number, null, undefined, or boolean (pass comp.el for component objects)'
+                    '[mw] invalid child: expected Node, array, string, number, null, undefined, or boolean (pass comp.el for component objects)'
                 );
             }
         }
@@ -535,17 +538,18 @@
             if (props.class !== undefined) {
                 if (props.class === null || props.class === false) {
                     if (isUpdate) el.removeAttribute('class');
+                } else if (isPlainObject(props.class)) {
+                    applyClassToggle(el, props.class);
                 } else {
                     const cls = normalizeClass(props.class);
                     if (cls) el.setAttribute('class', cls);
                     else if (el.hasAttribute('class')) el.removeAttribute('class');
                 }
             }
-            if (props.classToggle) applyClassToggle(el, props.classToggle);
             if (props.style !== undefined) applyStyles(el, props.style, isUpdate);
 
             for (const k in props) {
-                if (!hasOwn.call(props, k) || RESERVED_KEYS[k] || (isUpdate && k === 'target')) continue;
+                if (!hasOwn.call(props, k) || RESERVED_KEYS[k]) continue;
                 const val = props[k];
                 if (DOM_PROPS[k]) {
                     if (val !== undefined) el[k] = Boolean(val);
@@ -647,10 +651,9 @@
         // =====================================================================
 
         Object.assign(mw, {
-            update(opt) {
-                if (!isPlainObject(opt)) return undefined;
-                const target = opt.target;
+            update(target, opt) {
                 if (!validateTarget(target, 'update')) return target;
+                if (!isPlainObject(opt)) return target;
                 if (activeClears.size && (opt.children !== undefined || opt.text !== undefined)) {
                     activeClears.delete(target);
                 }
@@ -658,10 +661,9 @@
                 return target;
             },
 
-            list(opt) {
-                if (!isPlainObject(opt)) return [];
-                const target = opt.target;
+            list(target, opt) {
                 if (!validateTarget(target, 'list')) return [];
+                if (!isPlainObject(opt)) return [];
 
                 const keySpec = (typeof opt.key === 'function' || (typeof opt.key === 'string' && opt.key.length > 0))
                     ? opt.key
@@ -781,14 +783,12 @@
                 return ordered;
             },
 
-            clear(opt) {
-                const target = opt && opt.target;
+            clear(target) {
                 if (!validateTarget(target, 'clear')) return;
                 clearTarget(target);
             },
 
-            destroy(opt) {
-                const target = opt && opt.target;
+            destroy(target) {
                 if (!validateTarget(target, 'destroy')) return;
                 cleanupSubtree(target);
                 if (target.parentNode) target.parentNode.removeChild(target);
